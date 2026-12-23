@@ -299,6 +299,33 @@ test("MCRO : moyennes, réévaluation et tableau", () => {
   assert.equal(tab.lignes[0].cellules.length, 6);
 });
 
+test("bilans utilisés : seulement les bilans normés, en une phrase", () => {
+  const d = B.normaliserDossier(dossierTest({ bilansUtilises: ["entretien", "comptes-rendus", "questionnaire", "productions", "ordinateur"], bilansLibre: "figure de Rey" }));
+  ["dtvp3", "mabc3"].forEach((id) => { d.tests[id].fait = "oui"; });
+  ["otipis", "dunnEnfant", "dunnScolaire", "eso", "sensot"].forEach((id) => { d.senso[id].fait = "oui"; });
+  ["manip", "auto", "mcro", "othope", "clavier", "dcdq", "tdc"].forEach((id) => { d[id].fait = "oui"; });
+  assert.equal(B.rediger(d, reglagesTest()).bilans,
+    "BHK (écriture), DTVP-3 (perception visuelle), MABC-3 (motricité), Profil sensoriel 2 de Dunn (questionnaires enfant et scolaire), DCDQ-FE (coordination), Figure de Rey.");
+});
+
+test("anamnèse : antécédents familiaux, absents de la synthèse pour l'école", () => {
+  const d = dossierTest({ devAntecedents: "dyslexie chez le père" });
+  assert.match(B.rediger(d, reglagesTest()).anamnese, /Antécédents familiaux : dyslexie chez le père/i);
+  assert.match(B.rediger(dossierTest(), reglagesTest()).anamnese, /Antécédents familiaux : RAS/);
+  assert.ok(!/dyslexie/.test(JSON.stringify(B.modeleSyntheseEcole(d, reglagesTest()))));
+});
+
+test("à la maison : niveau d'autonomie par item, compte rendu et occupations proposées", () => {
+  const d = dossierTest({ occSommeilNiveau: "autonome", occHabillageNiveau: "partielle", occHabillage: "lent le matin", occLoisirsNiveau: "guidance", occHygieneNiveau: "totale", occIndependant: "oui" });
+  const t = B.rediger(d, reglagesTest());
+  assert.match(t.maison, /Sommeil : Autonome\.\nHabillage : Besoin d'une aide partielle\. Lent le matin\.\nAlimentation : RAS/);
+  assert.match(t.maison, /Soins d'hygiène : Besoin d'une aide totale\.\nLoisirs : Besoin d'une guidance verbale\./);
+  assert.ok(!/indépendant/.test(t.maison));
+  const ids = B.propositionsDiagnostic(d, reglagesTest()).occupations.map((o) => o.id);
+  assert.ok(ids.includes("habillage") && ids.includes("toilette") && !ids.includes("jeux") && !ids.includes("sommeil"));
+  assert.match(B.proposerPreconisations(d, reglagesTest()).find((x) => x.id === "adaptations").raison, /l'habillage et les soins d'hygiène/);
+});
+
 test("grille d'autonomie : texte « À la maison », occupations et préconisations", () => {
   const d = dossierTest({ avq: { "habillage-lacets": "aide-partielle", "habillage-chaussures": "autonome", "repas-couteau": "non-acquis", "scolaire-cartable": "lent" } });
   const t = B.rediger(d, reglagesTest());
@@ -307,7 +334,7 @@ test("grille d'autonomie : texte « À la maison », occupations et préconisati
   assert.match(t.maison, /Sommeil : RAS/);
   assert.match(t.ecole, /Autonomie en classe : Autonome mais lente pour préparer son cartable\./);
   assert.match(t.conclusion, /difficultés dans .*l'habillage et les repas/);
-  assert.match(t.bilans, /Grille d'autonomie/);
+  assert.ok(!/autonomie/.test(t.bilans)); // sans norme : décrite dans « À la maison », pas dans les bilans utilisés
   const p = B.proposerPreconisations(d, reglagesTest()).find((x) => x.id === "adaptations");
   assert.match(p.raison, /faire ses lacets/);
 });
@@ -465,7 +492,7 @@ test("graphiques du compte rendu : données préparées", () => {
   assert.equal(g.mcro, null);
   const m = B.modeleDocument(d, reg);
   const ids = m.blocs.filter((b) => b.type === "graphique").map((b) => b.id);
-  assert.ok(ids.indexOf("profil-ds") >= 0 && ids.indexOf("bhk-criteres") >= 0);
+  assert.ok(ids.indexOf("profil-ds") >= 0 && ids.indexOf("bhk-criteres") < 0); // critères du BHK : en annexe
 });
 
 test("plan de suivi : axes justifiés, calendrier toutes les deux semaines, document", () => {
@@ -843,7 +870,7 @@ test("EViC : mots par minute, comparaison avec la main, compte rendu et préconi
   assert.match(txt.clavier, /Copie : 8 mots par minute au clavier, contre 14 à la main, soit 57 % de sa vitesse manuscrite\./);
   assert.match(txt.clavier, /Léa tape avec les deux index ; regarde surtout le clavier ; connaît les majuscules ; ne connaît pas encore les accents\./);
   assert.match(txt.clavier, /reste inférieure à la vitesse à la main/);
-  assert.match(txt.bilans, /EViC : évaluation de la vitesse de frappe au clavier \(EViC, Lefèvere et Galbiati, 2007\)/);
+  assert.ok(!/EViC/.test(txt.bilans)); // repères descriptifs, sans norme
   assert.match(B.indicateurs(B.normaliserDossier(d), reg).raisons.clavier, /plus lente que l'écriture à la main/);
   assert.ok(B.mesures(d, reg).some((m) => m.cle === "evic-copie" && m.num === 8));
   assert.match(JSON.stringify(U.modeleSuivi(d, reg)), /Repères de l'EViC/);
@@ -1083,7 +1110,7 @@ test("graphiques du BHK : légende détaillée (barres, DS, niveaux)", () => {
   assert.match(ds.svg, /Fond coloré : zones/);
 });
 
-test("diagnostic ergothérapique pré-rempli : propositions expliquées, AVQ des parents hors compte rendu", () => {
+test("diagnostic ergothérapique pré-rempli : propositions expliquées, AVQ des parents hors diagnostic", () => {
   const reg = reglagesTest();
   const d = dossierTest();
   d.envSuivis = "orthophonie depuis 2024";
@@ -1094,7 +1121,7 @@ test("diagnostic ergothérapique pré-rempli : propositions expliquées, AVQ des
   }, priorites: { habillage: { rang: "1" } } };
   d.senso.eso = { fait: "oui", roues: { sp: { OR: "0,5", SS: "2", DS: "2" }, p: { OR: "1", SS: "3" }, l: { OR: "0,8", SS: "3" } }, systemes: {} };
   const p = B.propositionsDiagnostic(d, reg);
-  // Le questionnaire d'autonomie des parents est seulement consulté par l'ergothérapeute.
+  // Le questionnaire d'autonomie des parents n'alimente pas le diagnostic proposé.
   const sources = JSON.stringify(p);
   assert.ok(!/questionnaire d'autonomie/.test(sources));
   assert.ok(!/selon ses parents/.test(p.champs.diagImpact.texte || ""));
@@ -1103,7 +1130,11 @@ test("diagnostic ergothérapique pré-rempli : propositions expliquées, AVQ des
   assert.match(p.champs.conclusionContexte.texte, /^Suivis en cours : orthophonie depuis 2024\./);
   const cr = B.rediger(d, reg);
   assert.ok(!/questionnaire d'autonomie/i.test(cr.conclusion + cr.bilans));
-  assert.ok(!cr.avqParents);
+  assert.match(cr.avqParents, /Selon ses parents, Léa est autonome pour les repas, mais n'est pas autonome pour l'habillage\./);
+  assert.match(cr.avqParents, /Principales difficultés signalées : habillage \(jamais ou rarement : peut choisir ses vêtements, enfile ses vêtements dans l'ordre\)\./);
+  assert.ok(cr.avqParents.split("\n").length <= 6);
+  assert.ok(B.modeleDocument(d, reg).blocs.some((b) => b.type === "h" && b.texte === "Autonomie au quotidien selon les parents"));
+  assert.equal(B.rediger(dossierTest(), reg).avqParents, "");
   // Occupation proposée mais écartée par l'ergothérapeute
   const ids = p.occupations.map((o) => o.id);
   if (ids.length) {
@@ -1194,7 +1225,16 @@ test("Exner et Benbow : graphique 0 à 3 par main dans le compte rendu", () => {
   d.manip = { fait: "oui", md: { shift: 2, "rotation-simple": 3 }, mg: { shift: 1 }, notes: "" };
   const g = B.donneesGraphiques(d, reg).manip;
   assert.strictEqual(g.lignes.length, 2);
-  assert.ok(B.modeleDocument(d, reg).blocs.some((b) => b.type === "graphique" && b.id === "manip"));
+  // Figures en annexe : absentes du compte rendu, qui y renvoie ; un document à part les réunit.
+  d.dcdq = { fait: "oui", reponses: Object.fromEntries(Array.from({ length: 15 }, (_, i) => [i + 1, 3])) };
+  const figures = (m) => m.blocs.filter((b) => b.type === "graphique").map((b) => b.id);
+  const cr = B.modeleDocument(d, reg), an = B.modeleAnnexes(d, reg);
+  ["bhk-criteres", "manip", "dcdq"].forEach((id) => assert.ok(!figures(cr).includes(id)));
+  assert.deepEqual(figures(an), ["bhk-criteres", "manip", "dcdq"]);
+  assert.match(JSON.stringify(cr.blocs), /Figure en annexe 1 \(document joint\) : Score de chaque critère du BHK\./);
+  assert.match(JSON.stringify(cr.blocs), /Figure en annexe 3 \(document joint\) : DCDQ-FE/);
+  assert.deepEqual(figures(B.modeleAnnexes(d, reg, { bhk: "" })), ["manip", "dcdq"]); // section retirée du compte rendu
+  assert.equal(B.modeleAnnexes(B.dossierVide(), reg).annexes.length, 0);
   const svg = G.dessiner("manip", g).svg;
   assert.match(svg, /Exner et Benbow/);
   assert.match(svg, /D 2/);

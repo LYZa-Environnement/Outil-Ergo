@@ -80,6 +80,25 @@
     return DOMAINES_AVQ.filter((d) => d.items.some((it) => AIDE_AVQ.indexOf(avq[it.id]) >= 0)).map((d) => d.occ);
   }
 
+  /* ================= Niveau d'autonomie « À la maison » (anamnèse) ================= */
+  // Un choix par item, dans le champ texte « <champ>Niveau » du dossier. Une aide partielle ou totale oriente la suite du bilan.
+  const NIVEAUX_MAISON = [
+    { id: "autonome", label: "Autonome", texte: "autonome" },
+    { id: "guidance", label: "Guidance verbale", texte: "besoin d'une guidance verbale" },
+    { id: "partielle", label: "Aide partielle", texte: "besoin d'une aide partielle" },
+    { id: "totale", label: "Aide totale", texte: "besoin d'une aide totale" },
+  ];
+  const ITEMS_MAISON = [
+    { champ: "occSommeil", nom: "Sommeil", le: "le sommeil", occ: "sommeil" },
+    { champ: "occHabillage", nom: "Habillage", le: "l'habillage", occ: "habillage", avq: "habillage" },
+    { champ: "occAlimentation", nom: "Alimentation", le: "l'alimentation", occ: "repas", avq: "repas" },
+    { champ: "occHygiene", nom: "Soins d'hygiène", le: "les soins d'hygiène", occ: "toilette", avq: "hygiene" },
+    { champ: "occLoisirs", nom: "Loisirs", le: "les loisirs", occ: "jeux", avq: "loisirs" },
+    { champ: "occDeplacements", nom: "Déplacements", le: "les déplacements", occ: "deplacements", avq: "deplacements" },
+  ];
+  function niveauMaison(o, item) { return NIVEAUX_MAISON.find((n) => n.id === o[item.champ + "Niveau"]) || null; }
+  function aidesMaison(o) { return ITEMS_MAISON.filter((it) => ["partielle", "totale"].indexOf(o[it.champ + "Niveau"]) >= 0); }
+
   /* ================= Questionnaire d'autonomie rempli par les parents ================= */
   // Questionnaire sur l'autonomie dans les activités de la vie quotidienne (libre d'utilisation), d'après le document de
   // Doriane Madeline et Marjorie Carreau, cabinet d'ergothérapie de Vertou. Sept domaines, réponses de « jamais » à « toujours ».
@@ -255,43 +274,81 @@
     });
   }
 
-  // Synthèse pour le compte rendu (texte modifiable ensuite dans l'onglet Compte rendu).
+  // Question ouverte proposée pour lancer l'entretien sur chaque domaine.
+  const QUESTIONS_ENTRETIEN_AVQP = {
+    habillage: "Comment se passe l'habillage le matin ? Qui aide, et à quel moment ?",
+    toilette: "Comment se passent la douche et le brossage des dents ? Que fait-il ou elle sans aide ?",
+    repas: "Comment se passe un repas ordinaire ? Qu'est-ce qui demande de l'aide ?",
+    loisirs: "À quoi aime-t-il ou elle jouer ? Quelles activités évite-t-il ou elle, et pourquoi ?",
+    deplacements: "Quels trajets fait-il ou elle sans adulte ? Qu'est-ce qui vous inquiète ?",
+    ecole: "Que disent l'enseignant et l'enfant des tâches écrites ? Comment se passent les devoirs ?",
+    comportement: "Que se passe-t-il quand une tâche est difficile ? Qu'est-ce qui aide à la reprendre ?",
+  };
+  // Synthèse pour préparer l'entretien. Un domaine est « à explorer » si l'enfant n'y est pas autonome, si au moins un tiers
+  // des réponses (deux au minimum) signalent une difficulté, ou s'il est parmi les trois priorités des parents.
+  // Les habitudes et goûts (sens « 0 ») ne comptent ni comme réussite ni comme difficulté.
+  function syntheseAvqParents(q, libelles) {
+    const an = analyseAvqParents(q, libelles);
+    const domaines = an.map((d, ordre) => {
+      const p = q.priorites[d.id] || {}, rang = p.rang ? +p.rang : null;
+      const nd = d.difficultes.length, parfois = d.parfois.filter((it) => it.sens !== "0").length, na = d.acquis.length, cotes = nd + parfois + na;
+      const nombreuses = nd >= Math.max(2, Math.ceil(cotes / 3)), prioritaire = rang !== null && rang <= 3;
+      const raisons = [];
+      if (d.autonome === "non") raisons.push("pas autonome");
+      if (prioritaire) raisons.push("priorité n° " + rang + " des parents");
+      if (nombreuses) raisons.push(nd + " difficultés sur " + cotes);
+      // Les plus marquées d'abord (« jamais » avant « rarement », « toujours » avant « fréquemment »).
+      const gravite = (it) => (it.sens === "-" ? 4 - it.v : it.v);
+      return {
+        id: d.id, nom: d.nom, le: d.le, autonome: d.autonome, rang: rang, precision: texte(p.precision).trim(), aides: d.aides,
+        nd: nd, parfois: parfois, acquis: na, cotes: cotes, repondues: d.repondues, manquantes: Math.max(0, d.nb - d.repondues),
+        difficultes: d.difficultes.slice().sort((x, y) => gravite(x) - gravite(y) || x.n - y.n),
+        raisons: raisons, question: QUESTIONS_ENTRETIEN_AVQP[d.id], ordre: ordre,
+        poids: (d.autonome === "non" ? 3 : 0) + (cotes ? 4 * nd / cotes : 0) + (prioritaire ? 4 - rang : 0),
+      };
+    });
+    const parPoids = (x, y) => y.poids - x.poids || x.ordre - y.ordre;
+    const clarifier = [];
+    domaines.forEach((d) => {
+      if (d.autonome === "oui" && d.nd >= Math.max(2, Math.ceil(d.cotes / 3))) clarifier.push({ nom: d.nom, texte: "autonome selon les parents, mais " + d.nd + " difficultés sur " + d.cotes + " réponses" });
+      if (d.autonome === "non" && d.cotes && !d.nd) clarifier.push({ nom: d.nom, texte: "pas autonome selon les parents, mais aucune difficulté dans les réponses" });
+      if (d.rang !== null && d.rang <= 3 && !d.nd && d.autonome !== "non") clarifier.push({ nom: d.nom, texte: "priorité n° " + d.rang + " sans difficulté signalée : quelles sont les attentes ?" });
+    });
+    return {
+      domaines: domaines, clarifier: clarifier,
+      explorer: domaines.filter((d) => d.raisons.length).sort(parPoids),
+      difficiles: domaines.filter((d) => d.nd).sort(parPoids),
+      sereins: domaines.filter((d) => d.cotes && !d.nd && d.autonome !== "non"),
+      manquantes: domaines.filter((d) => d.repondues && d.manquantes),
+      sansReponse: domaines.filter((d) => !d.repondues),
+      aides: domaines.filter((d) => d.aides),
+    };
+  }
+
+  // Section du compte rendu : quelques lignes seulement (trois domaines et trois exemples au plus).
+  // Les remarques écrites par les parents n'y sont pas reprises : elles restent dans l'onglet Entretien.
   function redigerAvqParents(q, libelles, a) {
     if (!q || q.fait !== "oui") return "";
-    const an = analyseAvqParents(q, libelles);
-    const l = ["Questionnaire sur l'autonomie dans les activités de la vie quotidienne, rempli par " + (q.repondant.trim() || "les parents") + (q.date ? " le " + (dateCourte(q.date) || q.date) : "") + "."];
-    const ouiL = an.filter((d) => d.autonome === "oui").map((d) => d.le), nonL = an.filter((d) => d.autonome === "non").map((d) => d.le);
+    const sy = syntheseAvqParents(q, libelles);
+    const l = [];
+    const de = (v) => sy.domaines.filter((d) => d.autonome === v).map((d) => d.le);
+    const ouiL = de("oui"), nonL = de("non");
     if (ouiL.length || nonL.length) {
-      const m = [];
-      if (ouiL.length) m.push("est autonome pour " + joindre(ouiL));
-      if (nonL.length) m.push((ouiL.length ? "mais " : "") + "n'est pas autonome pour " + joindre(nonL));
-      l.push("Selon ses parents, " + a.sujetMin + " " + m.join(" ") + ".");
+      l.push("Selon ses parents, " + a.sujetMin + " " + [ouiL.length ? "est autonome pour " + joindre(ouiL) : "", nonL.length ? "n'est pas autonome pour " + joindre(nonL) : ""].filter(Boolean).join(", mais ") + ".");
     }
-    if (q.aesh === "oui") l.push("Accompagnement par une AESH" + (q.heures.trim() ? " : " + sansPoint(q.heures) + (/\d$/.test(q.heures.trim()) ? " h" : "") : "") + ".");
-    else if (q.aesh === "non") l.push("Pas d'accompagnement par une AESH.");
-    const liste = (its) => its.map((it) => min(sansPoint(it.libelle)) + (it.remarque ? " (" + sansPoint(it.remarque).slice(0, 140) + ")" : "")).join(" ; ");
-    const calmes = [];
-    an.forEach((d) => {
-      const m = [];
-      const plus = d.difficultes.filter((it) => it.sens === "+"), moins = d.difficultes.filter((it) => it.sens === "-");
-      if (plus.length) m.push("Jamais ou rarement : " + liste(plus) + ".");
-      if (moins.length) m.push("Fréquemment ou toujours : " + liste(moins) + ".");
-      const parfois = d.parfois.filter((it) => it.sens !== "0");
-      if (parfois.length) m.push("Parfois : " + liste(parfois) + ".");
-      if (d.frequents.length) m.push("Activités fréquentes : " + liste(d.frequents) + ".");
-      if (d.rares.length) m.push("Rarement ou jamais pratiqué : " + liste(d.rares) + ".");
-      if (d.aides) m.push("Aides mises en place : " + point(sansPoint(d.aides)));
-      if (d.commentaire) m.push(point(maj(d.commentaire)));
-      if (m.length) l.push("– " + d.nom + ". " + m.join(" "));
-      else if (d.repondues) calmes.push(d.le);
-    });
-    if (calmes.length) l.push("Pas de difficulté signalée pour " + joindre(calmes) + ".");
-    if (q.complement.trim()) l.push("Autres éléments rapportés par les parents : " + point(sansPoint(q.complement)));
-    const prio = DOMAINES_AVQP.map((d) => ({ d: d, p: q.priorites[d.id] })).filter((x) => x.p.rang).sort((x, y) => +x.p.rang - +y.p.rang);
-    if (prio.length) l.push("Priorités des parents : " + prio.map((x) => x.p.rang + ". " + x.d.le + (x.p.precision.trim() ? " (" + sansPoint(x.p.precision) + ")" : "")).join(" ; ") + ".");
-    if (q.commentaire.trim()) l.push(point(maj(q.commentaire.trim())));
-    if (l.length === 1) l.push("[Réponses à saisir.]");
-    return l.join("\n");
+    const extrait = (d) => {
+      const its = d.difficultes.slice(0, 3), liste = (x) => x.map((it) => min(sansPoint(it.libelle))).join(", ");
+      const plus = its.filter((it) => it.sens !== "-"), moins = its.filter((it) => it.sens === "-");
+      return min(d.nom) + " (" + [plus.length ? "jamais ou rarement : " + liste(plus) : "", moins.length ? "souvent ou toujours : " + liste(moins) : ""].filter(Boolean).join(" ; ") + ")";
+    };
+    if (sy.difficiles.length) l.push("Principales difficultés signalées : " + sy.difficiles.slice(0, 3).map(extrait).join(" ; ") + ".");
+    const reste = sy.difficiles.slice(3).map((d) => d.le);
+    if (reste.length) l.push("Autres domaines concernés : " + joindre(reste) + ".");
+    if (sy.sereins.length) l.push("Pas de difficulté signalée pour " + joindre(sy.sereins.map((d) => d.le)) + ".");
+    const prio = sy.domaines.filter((d) => d.rang !== null && d.rang <= 3).sort((x, y) => x.rang - y.rang);
+    if (prio.length) l.push("Priorités des parents : " + joindre(prio.map((d) => d.le)) + ".");
+    if (!l.length) return "";
+    return ["Questionnaire d'autonomie rempli par " + (q.repondant.trim() || "les parents") + (q.date ? " le " + (dateCourte(q.date) || q.date) : "") + "."].concat(l).join("\n");
   }
 
   /* ================= MCRO, OT'Hope, DCDQ ================= */
@@ -791,6 +848,11 @@
       c.occupations.push("besoin d'aide ou apprentissage en cours pour " + joindre(aide));
       ajoutRaison("avq", "le besoin d'aide pour " + joindre(aide.slice(0, 3)));
     }
+    const maison = aidesMaison(o);
+    if (maison.length) {
+      c.occupations.push("besoin d'aide à la maison pour " + joindre(maison.map((it) => it.le)));
+      ajoutRaison("avq", "le besoin d'aide pour " + joindre(maison.slice(0, 3).map((it) => it.le)));
+    }
     if (lent.length) c.occupations.push("lenteur pour " + joindre(lent));
 
     if (o.mcro.fait === "oui") {
@@ -833,8 +895,8 @@
 
   return {
     NIVEAUX_AVQ, DOMAINES_AVQ, ITEMS_AVQ, AIDE_AVQ,
-    FREQ_AVQP, DOMAINES_AVQP, LIBELLES_AVQP, MAX_AVQP, SENS_AVQP, sensAvqp, libellesAvqp, nbQuestionsAvqp, avqParentsVide, normaliserAvqParents, depuisChampsAvqParents,
-    specAvqParents, classeAvqp, analyseAvqParents, redigerAvqParents, NB_MCRO, SEUIL_MCRO, NIVEAUX_OTHOPE, NB_OTHOPE, MAX_OTHOPE, NB_DCDQ, ITEMS_DCDQ, FACTEURS_DCDQ, SEUIL_DCDQ, SEUILS_DCDQ, AGE_DCDQ, REF_DCDQ,
+    NIVEAUX_MAISON, ITEMS_MAISON, niveauMaison, aidesMaison, FREQ_AVQP, DOMAINES_AVQP, LIBELLES_AVQP, MAX_AVQP, SENS_AVQP, sensAvqp, libellesAvqp, nbQuestionsAvqp, avqParentsVide, normaliserAvqParents, depuisChampsAvqParents,
+    specAvqParents, classeAvqp, analyseAvqParents, syntheseAvqParents, redigerAvqParents, NB_MCRO, SEUIL_MCRO, NIVEAUX_OTHOPE, NB_OTHOPE, MAX_OTHOPE, NB_DCDQ, ITEMS_DCDQ, FACTEURS_DCDQ, SEUIL_DCDQ, SEUILS_DCDQ, AGE_DCDQ, REF_DCDQ,
     JEUX, MAX_CARTES_PERSO, FAMILLES_OTHOPE, SOUS_FAMILLES_OTHOPE, CARTES_OTHOPE, PILES_OTHOPE, RETIREE_OTHOPE, JEU_OTHOPE,
     MAX_OBJECTIFS_OTHOPE, CONSEIL_OTHOPE, cartesOthope, sousFamilleOthope, itemsOthope, pilesDe, cartesDuJeu, normaliserCartesPerso, problemeVide,
     vide, normaliser, calculMcro, calculDcdq, libelleDcdq, phraseAvq, occupationsAvq, redigerMcro, redigerOthope, redigerDcdq, redigerCartes, constats, commence,

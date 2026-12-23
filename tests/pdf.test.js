@@ -122,7 +122,7 @@ test("PDF AVQ : 86 questions, question d'autonomie, remarques, aides et priorit�
   assert.ok(!s.includes("/T (avq_comportement_auto)"));
 });
 
-test("PDF AVQ rempli (pdf-lib) : lecture, consultation hors compte rendu", async (t) => {
+test("PDF AVQ rempli (pdf-lib) : lecture, synthèse pour l'entretien et le compte rendu", async (t) => {
   let PDFDocument;
   try { ({ PDFDocument } = require("/opt/npm-tools/node_modules/pdf-lib")); } catch (e) { return t.skip("pdf-lib absent"); }
   const doc = await PDFDocument.load(P.creerFormulaire(specAvq()));
@@ -158,9 +158,15 @@ test("PDF AVQ rempli (pdf-lib) : lecture, consultation hors compte rendu", async
   d.avqParents.commentaire = "Commentaire général de l'ergothérapeute.";
   const reg = B.reglagesParDefaut();
   reg.avqLibelles = libAvq;
-  // Consultation seule : rien dans le compte rendu.
+  // Compte rendu : quelques lignes, sans les remarques des parents ni les aides.
   const cr = B.rediger(d, reg);
-  assert.ok(!cr.avqParents);
+  assert.match(cr.avqParents, /^Questionnaire d'autonomie rempli par sa mère le 12\/11\/2026\./);
+  assert.match(cr.avqParents, /souvent ou toujours : item fictif comportement 1/);
+  assert.match(cr.avqParents, /Priorités des parents : la vie scolaire et l'habillage\./);
+  assert.ok(!/élastiques/.test(cr.avqParents));
+  const sy = O.syntheseAvqParents(d.avqParents, libAvq);
+  assert.deepStrictEqual(sy.explorer.map((x) => x.id), ["habillage", "ecole"]);
+  assert.strictEqual(sy.domaines.find((x) => x.id === "loisirs").cotes, 0); // habitude : non comptée
   assert.ok(!/autonomie dans les activités de la vie quotidienne/i.test(cr.bilans));
   const an = O.analyseAvqParents(d.avqParents, libAvq);
   assert.strictEqual(an.find((x) => x.id === "habillage").items.find((it) => it.n === 5).reponse, "Jamais");

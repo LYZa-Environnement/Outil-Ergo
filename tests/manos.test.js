@@ -28,6 +28,8 @@ test("Man.O.S : grille du cabinet validée, classes inconnues ignorées", () => 
   assert.equal(M.maxCriteres(g.classes.CM2.epreuves[0].m), 3);
   assert.equal(M.normaliserGrille({ classes: { CM2: { epreuves: [{ id: "x", m: [], r: [], nm: [1, 1], nr: [1, 1] }] } } }), null);
   assert.equal(M.normaliserGrille(null), null);
+  const e = grilleFictive.classes.CM2.epreuves[0];
+  assert.equal(M.normaliserGrille({ classes: { CM2: { epreuves: [Object.assign({}, e, { tmax: 180 })] } } }).classes.CM2.epreuves[0].tmax, 180);
 });
 
 test("Man.O.S : classe proposée selon la classe et la date du bilan", () => {

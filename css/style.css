@@ -1533,3 +1533,62 @@ h4.sous-groupe.repliable.replie + .sous-corps { display: none; }
 .vignettes-photos { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
 .vignette-photo { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .vignette-photo img { width: 120px; height: 90px; object-fit: cover; border-radius: 6px; border: 1px solid #ccc; }
+
+/* Synthèse du questionnaire d'autonomie des parents (préparation de l'entretien) */
+.avqs { margin: .8rem 0 1rem; padding: 12px 14px; background: var(--papier-2); border-radius: var(--rayon); }
+.avqs h5, .avqs-detail { margin: 1.1rem 0 .5rem; font-family: var(--police-titre); font-size: 1rem; font-weight: 600; }
+.avqs h5:first-child { margin-top: 0; }
+.avqs ul, .avqs ol { margin: 0; padding: 0; list-style: none; }
+.avqs-cartes { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); }
+.avqs-carte { background: var(--papier); border: 1.5px solid var(--seyes-fin); border-radius: var(--rayon); padding: 12px; font-size: .94rem; }
+.avqs-carte p { margin: .45rem 0 0; }
+.avqs-carte ul li { padding: 3px 0; }
+.avqs-carte .avqs-titre { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 1.02rem; }
+.avqs-num { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--acc-entretien); color: var(--sur-accent); font-weight: 700; font-size: .9rem; }
+.avqs-raisons { display: flex; flex-wrap: wrap; gap: 5px; }
+.avqs-raisons span { background: var(--acc-entretien-fond); color: var(--acc-entretien); border-radius: 999px; padding: 2px 9px; font-size: .84rem; font-weight: 700; }
+.avqs-plus { color: var(--gris); font-size: .86rem; }
+.avqs-carte .avqs-question { margin-top: .6rem; padding-top: .5rem; border-top: 1px solid var(--seyes-fin); }
+.avqs-suite { margin: .7rem 0 0; font-size: .94rem; }
+.avqs-legende { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0 0 .4rem; font-size: .88rem; color: var(--gris); }
+.avqs-legende span { width: 14px; height: 14px; border-radius: 4px; }
+.avqs-legende span:not(:first-child) { margin-left: 8px; }
+.avqs-ligne { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 6px 0; font-size: .94rem; }
+.avqs-barre, .avqs-vide { grid-column: 1 / -1; grid-row: 2; }
+.avqs-auto, .avqs-vide { font-size: .86rem; color: var(--gris); }
+.avqs-auto strong { color: var(--marge); }
+.avqs-rang { font-size: .82rem; white-space: nowrap; }
+.avqs-barre { display: flex; gap: 2px; height: 24px; }
+.avqs-seg { flex: 1 1 0; min-width: 22px; display: grid; place-items: center; border-radius: 4px; font-size: .82rem; font-weight: 700; }
+.avqs-dif { background: #C8553D; color: #fff; }
+.avqs-parf { background: #F4BC4C; color: #1F2A24; }
+.avqs-acq { background: #A6CE9A; color: #1F2A24; }
+.avqs-points li { padding: 4px 0; font-size: .94rem; }
+@media (min-width: 700px) {
+  .avqs-ligne { grid-template-columns: 250px 1fr 110px; }
+  .avqs-barre, .avqs-vide { grid-column: 2; grid-row: 1; }
+}
+
+/* Anamnèse, « À la maison » : couleur de l'item selon le niveau d'autonomie choisi */
+.item-maison { margin-bottom: 12px; --niv: var(--seyes-fin); --niv-fond: transparent; padding: 10px 12px 12px; border: 1.5px solid var(--niv); border-left-width: 6px; border-radius: var(--rayon); background: var(--niv-fond); transition: background .15s, border-color .15s; }
+.item-maison .champ { margin: 0 0 8px; }
+.item-maison:has(input[value="autonome"]:checked) { --niv: #36835A; --niv-fond: rgba(54, 131, 90, .14); }
+.item-maison:has(input[value="guidance"]:checked) { --niv: #E0AE2B; --niv-fond: rgba(244, 200, 76, .2); }
+.item-maison:has(input[value="partielle"]:checked) { --niv: #DD7A26; --niv-fond: rgba(221, 122, 38, .18); }
+.item-maison:has(input[value="totale"]:checked) { --niv: #B93A2B; --niv-fond: rgba(185, 58, 43, .16); }
+.choix-maison span { padding: 7px 10px; font-size: .88rem; }
+.choix-maison input[value="autonome"]:checked + span { background: #36835A; border-color: #36835A; color: #fff; }
+.choix-maison input[value="guidance"]:checked + span { background: #F4C84C; border-color: #E0AE2B; color: #1F2A24; }
+.choix-maison input[value="partielle"]:checked + span { background: #EE9446; border-color: #DD7A26; color: #1F2A24; }
+.choix-maison input[value="totale"]:checked + span { background: #B93A2B; border-color: #B93A2B; color: #fff; }
+
+/* Vérification de l'orthographe du compte rendu */
+.ortho { margin: 0 0 1rem; padding: 12px 14px; border-radius: var(--rayon); background: var(--papier-2); }
+.ortho-liste { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.ortho-liste li { background: var(--papier); border: 1.5px solid var(--seyes-fin); border-radius: var(--rayon); padding: 10px 12px; }
+.ortho-contexte { margin: 0 0 8px; }
+.ortho-contexte small { color: var(--gris); }
+.ortho-contexte mark { background: var(--rouge-fond); color: inherit; border-bottom: 2px solid var(--marge); font-weight: 700; }
+.ortho-choix, .ortho-propositions, .ortho-libre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ortho-libre input { width: 170px; min-height: 40px; }
+.ortho-ok { font-weight: 700; }

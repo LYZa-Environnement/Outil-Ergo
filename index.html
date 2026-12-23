@@ -195,7 +195,7 @@
             <p class="calcule etat-eso-parents" aria-live="polite"></p>
           </div>
           <div class="questionnaire-parents">
-            <p><strong>Autonomie au quotidien</strong> (AVQ) : réponses à consulter dans 🌱 Autonomie et priorités (pas dans le compte rendu).</p>
+            <p><strong>Autonomie au quotidien</strong> (AVQ) : synthèse des réponses dans 🌱 Autonomie et priorités, quelques lignes dans le compte rendu.</p>
             <button type="button" class="bouton bouton-second bouton-petit" data-action="avq-pdf">📄 PDF autonomie à envoyer</button>
             <p class="calcule etat-avq-parents" aria-live="polite"></p>
           </div>
@@ -247,9 +247,8 @@
 
       <fieldset class="groupe">
         <legend>Bilans utilisés</legend>
-        <p class="note">Le BHK, la grille d'observation et les autres bilans réalisés s'ajoutent d'eux-mêmes à la liste.</p>
-        <div class="cases" id="bilans-courants"></div>
-        <label class="champ"><span>Autres bilans (un par ligne)</span><textarea data-champ="bilansLibre" rows="2" placeholder="Figure de Rey&#10;Bilan orthoptique (compte rendu du 12/09)"></textarea></label>
+        <p class="note">Le compte rendu cite seulement les bilans normés. Ceux que vous remplissez dans l'outil (BHK, DTVP-3, MABC-3, Dunn 2…) s'ajoutent d'eux-mêmes.</p>
+        <label class="champ"><span>Autres bilans normés (un par ligne)</span><textarea data-champ="bilansLibre" rows="2" placeholder="Figure de Rey"></textarea></label>
       </fieldset>
 
       <fieldset class="groupe">
@@ -353,7 +352,7 @@
           <img id="apercu-photo-cabinet" class="apercu-photo" alt="Photo du cabinet" hidden>
           <div class="barre-actions">
             <label class="bouton bouton-second">Choisir une photo
-              <input type="file" accept="image/*" data-action="photo-cabinet" class="masque"></label>
+              <input type="file" accept="image/*,.heic,.heif" data-action="photo-cabinet" class="masque"></label>
             <button type="button" class="bouton-lien" data-action="retirer-photo-cabinet" hidden>Retirer la photo</button>
           </div>
         </div>
@@ -368,7 +367,6 @@
         <ol>
           <li>Notez ce que racontent les parents, avec leurs mots. Les textes gris sont des exemples.</li>
           <li>Une case laissée vide devient « RAS » dans le compte rendu.</li>
-          <li>La grille d'autonomie de l'onglet Occupations complète la partie « À la maison ».</li>
         </ol>
       </details>
       <fieldset class="groupe">
@@ -376,6 +374,7 @@
         <label class="champ"><span>Trajectoire développementale</span><input type="text" data-champ="devTrajectoire" placeholder="Grossesse et naissance sans particularité"></label>
         <label class="champ"><span>Acquisitions motrices</span><input type="text" data-champ="devMoteur" placeholder="Marche à 14 mois, vélo sans roulettes à 7 ans"></label>
         <label class="champ"><span>Développement du langage</span><input type="text" data-champ="devLangage" placeholder="Premiers mots vers 18 mois ; suivi orthophonique en CP"></label>
+        <label class="champ"><span>Antécédents familiaux</span><textarea data-champ="devAntecedents" rows="2" placeholder="Troubles des apprentissages, de l'attention, de la coordination ou du langage chez un parent, un frère ou une sœur"></textarea></label>
       </fieldset>
       <fieldset class="groupe">
         <legend>Environnement</legend>
@@ -385,14 +384,32 @@
       </fieldset>
       <fieldset class="groupe">
         <legend>À la maison</legend>
-        <p class="note">La grille d'autonomie (onglet <button type="button" class="bouton-lien" data-aller="occupations">Occupations</button>) complète ces lignes dans le compte rendu.</p>
+        <p class="note">Pour chaque item, touchez le niveau d'autonomie (touchez-le à nouveau pour l'effacer). Il est repris dans le compte rendu ; une aide partielle ou totale s'ajoute aux occupations proposées pour le diagnostic.</p>
         <div class="grille2">
-          <label class="champ"><span>Sommeil</span><input type="text" data-champ="occSommeil" placeholder="Endormissement long, réveils la nuit"></label>
-          <label class="champ"><span>Habillage</span><input type="text" data-champ="occHabillage" placeholder="Lent le matin, aide pour les boutons"></label>
-          <label class="champ"><span>Alimentation</span><input type="text" data-champ="occAlimentation" placeholder="Mange seul, refuse certaines textures"></label>
-          <label class="champ"><span>Soins d'hygiène</span><input type="text" data-champ="occHygiene" placeholder="Douche avec un peu d'aide"></label>
-          <label class="champ"><span>Loisirs</span><input type="text" data-champ="occLoisirs" placeholder="Football, jeux de construction, dessin"></label>
-          <label class="champ"><span>Déplacements</span><input type="text" data-champ="occDeplacements" placeholder="Vélo sans roulettes depuis cet été"></label>
+          <div class="item-maison">
+            <label class="champ"><span>Sommeil</span><input type="text" data-champ="occSommeil" placeholder="Endormissement long, réveils la nuit"></label>
+            <div class="choix choix-maison" role="radiogroup" aria-label="Sommeil : niveau d'autonomie"><label><input type="radio" name="occSommeilNiveau" value="autonome" data-champ="occSommeilNiveau"><span>Autonome</span></label><label><input type="radio" name="occSommeilNiveau" value="guidance" data-champ="occSommeilNiveau"><span>Guidance verbale</span></label><label><input type="radio" name="occSommeilNiveau" value="partielle" data-champ="occSommeilNiveau"><span>Aide partielle</span></label><label><input type="radio" name="occSommeilNiveau" value="totale" data-champ="occSommeilNiveau"><span>Aide totale</span></label></div>
+          </div>
+          <div class="item-maison">
+            <label class="champ"><span>Habillage</span><input type="text" data-champ="occHabillage" placeholder="Lent le matin, aide pour les boutons"></label>
+            <div class="choix choix-maison" role="radiogroup" aria-label="Habillage : niveau d'autonomie"><label><input type="radio" name="occHabillageNiveau" value="autonome" data-champ="occHabillageNiveau"><span>Autonome</span></label><label><input type="radio" name="occHabillageNiveau" value="guidance" data-champ="occHabillageNiveau"><span>Guidance verbale</span></label><label><input type="radio" name="occHabillageNiveau" value="partielle" data-champ="occHabillageNiveau"><span>Aide partielle</span></label><label><input type="radio" name="occHabillageNiveau" value="totale" data-champ="occHabillageNiveau"><span>Aide totale</span></label></div>
+          </div>
+          <div class="item-maison">
+            <label class="champ"><span>Alimentation</span><input type="text" data-champ="occAlimentation" placeholder="Mange seul, refuse certaines textures"></label>
+            <div class="choix choix-maison" role="radiogroup" aria-label="Alimentation : niveau d'autonomie"><label><input type="radio" name="occAlimentationNiveau" value="autonome" data-champ="occAlimentationNiveau"><span>Autonome</span></label><label><input type="radio" name="occAlimentationNiveau" value="guidance" data-champ="occAlimentationNiveau"><span>Guidance verbale</span></label><label><input type="radio" name="occAlimentationNiveau" value="partielle" data-champ="occAlimentationNiveau"><span>Aide partielle</span></label><label><input type="radio" name="occAlimentationNiveau" value="totale" data-champ="occAlimentationNiveau"><span>Aide totale</span></label></div>
+          </div>
+          <div class="item-maison">
+            <label class="champ"><span>Soins d'hygiène</span><input type="text" data-champ="occHygiene" placeholder="Douche avec un peu d'aide"></label>
+            <div class="choix choix-maison" role="radiogroup" aria-label="Soins d'hygiène : niveau d'autonomie"><label><input type="radio" name="occHygieneNiveau" value="autonome" data-champ="occHygieneNiveau"><span>Autonome</span></label><label><input type="radio" name="occHygieneNiveau" value="guidance" data-champ="occHygieneNiveau"><span>Guidance verbale</span></label><label><input type="radio" name="occHygieneNiveau" value="partielle" data-champ="occHygieneNiveau"><span>Aide partielle</span></label><label><input type="radio" name="occHygieneNiveau" value="totale" data-champ="occHygieneNiveau"><span>Aide totale</span></label></div>
+          </div>
+          <div class="item-maison">
+            <label class="champ"><span>Loisirs</span><input type="text" data-champ="occLoisirs" placeholder="Football, jeux de construction, dessin"></label>
+            <div class="choix choix-maison" role="radiogroup" aria-label="Loisirs : niveau d'autonomie"><label><input type="radio" name="occLoisirsNiveau" value="autonome" data-champ="occLoisirsNiveau"><span>Autonome</span></label><label><input type="radio" name="occLoisirsNiveau" value="guidance" data-champ="occLoisirsNiveau"><span>Guidance verbale</span></label><label><input type="radio" name="occLoisirsNiveau" value="partielle" data-champ="occLoisirsNiveau"><span>Aide partielle</span></label><label><input type="radio" name="occLoisirsNiveau" value="totale" data-champ="occLoisirsNiveau"><span>Aide totale</span></label></div>
+          </div>
+          <div class="item-maison">
+            <label class="champ"><span>Déplacements</span><input type="text" data-champ="occDeplacements" placeholder="Vélo sans roulettes depuis cet été"></label>
+            <div class="choix choix-maison" role="radiogroup" aria-label="Déplacements : niveau d'autonomie"><label><input type="radio" name="occDeplacementsNiveau" value="autonome" data-champ="occDeplacementsNiveau"><span>Autonome</span></label><label><input type="radio" name="occDeplacementsNiveau" value="guidance" data-champ="occDeplacementsNiveau"><span>Guidance verbale</span></label><label><input type="radio" name="occDeplacementsNiveau" value="partielle" data-champ="occDeplacementsNiveau"><span>Aide partielle</span></label><label><input type="radio" name="occDeplacementsNiveau" value="totale" data-champ="occDeplacementsNiveau"><span>Aide totale</span></label></div>
+          </div>
         </div>
         <label class="case"><input type="checkbox" data-champ="occIndependant"><span>Indépendant pour l'ensemble des activités quotidiennes</span></label>
         <label class="champ"><span>Synthèse</span><textarea data-champ="occSynthese" rows="2" placeholder="Les parents décrivent un enfant volontaire mais vite fatigué"></textarea></label>
@@ -427,7 +444,7 @@
       <details class="aide">
         <summary>Comment faire ?</summary>
         <ol>
-          <li>Grille d'autonomie : avec les parents, touchez le niveau qui correspond à chaque activité. Touchez-le à nouveau pour l'effacer.</li>
+          <li>Questionnaire d'autonomie : envoyez le PDF aux parents, puis importez-le rempli : la synthèse montre les domaines à aborder en premier.</li>
           <li>MCRO : cochez le bilan pour ouvrir sa saisie.</li>
           <li>OT'Hope : cochez-le, choisissez les cartes à montrer (par sous-famille ou une à une, 50 au plus), touchez « Lancer la passation » et tendez la tablette à l'enfant. Il classe les cartes dans les quatre colonnes, voit ce qu'il sait déjà faire, puis choisit ce qu'il aimerait réussir et ses objectifs. La grille garde ses réponses ; touchez une case pour corriger ou reporter un classement fait sur le plateau.</li>
           <li>Tri de cartes : cochez-le, touchez « Lancer le tri », puis tendez la tablette à l'enfant. Il range les cartes lui-même ; touchez ✕ pour arrêter.</li>
@@ -554,7 +571,7 @@
         <div class="barre-actions">
           <button type="button" class="bouton bouton-second" data-action="ouvrir-camera"><span aria-hidden="true">📷</span> Prendre une photo</button>
           <label class="bouton bouton-second"><span aria-hidden="true">🖼️</span> Choisir un fichier
-            <input type="file" accept="image/*" data-action="photo" class="masque"></label>
+            <input type="file" accept="image/*,.heic,.heif" data-action="photo" class="masque"></label>
           <input type="file" accept="image/*" capture="environment" data-action="photo" id="photo-camera-secours" class="masque" tabindex="-1" aria-hidden="true">
           <input type="file" accept="image/*" capture="environment" data-action="photo-ajout" id="photo-secours-cible" class="masque" tabindex="-1" aria-hidden="true">
           <button type="button" class="bouton-lien" data-action="retirer-photo" hidden>Retirer la photo</button>
@@ -694,7 +711,7 @@
         <ol>
           <li>Cochez les occupations en difficulté, puis les préconisations : celles que l'outil propose d'après les résultats sont en tête, avec leur raison.</li>
           <li>Relisez le texte plus bas : les passages [entre crochets] sont à compléter.</li>
-          <li>Téléchargez le compte rendu Word. Le bilan synthétique (une à deux pages, avec le diagnostic ergothérapique), la synthèse pour l'école et le plan de suivi (pour vous) se téléchargent aussi ici.</li>
+          <li>Téléchargez le compte rendu Word, puis ses annexes (figures du BHK, des manipulations dans la main et du DCDQ-FE), dans un fichier à part. Le bilan synthétique (une à deux pages, avec le diagnostic ergothérapique), la synthèse pour l'école et le plan de suivi (pour vous) se téléchargent aussi ici.</li>
         </ol>
       </details>
       <fieldset class="groupe">
@@ -758,6 +775,12 @@
             <div class="doc-actions"><button type="button" class="bouton bouton-second bouton-petit" data-doc="compte-rendu" data-faire="apercu">Aperçu</button><button type="button" class="bouton bouton-second bouton-petit" data-doc="compte-rendu" data-faire="imprimer">Imprimer</button><button type="button" class="bouton bouton-petit" data-doc="compte-rendu" data-faire="word">Word</button></div>
           </article>
           <article class="doc-carte">
+            <span class="doc-icone" aria-hidden="true">📎</span>
+            <h3>Annexes du compte rendu</h3>
+            <p id="etat-annexes"></p>
+            <div class="doc-actions"><button type="button" class="bouton bouton-second bouton-petit" data-doc="annexes" data-faire="apercu">Aperçu</button><button type="button" class="bouton bouton-second bouton-petit" data-doc="annexes" data-faire="imprimer">Imprimer</button><button type="button" class="bouton bouton-petit" data-doc="annexes" data-faire="word">Word</button></div>
+          </article>
+          <article class="doc-carte">
             <span class="doc-icone" aria-hidden="true">📋</span>
             <h3>Bilan synthétique</h3>
             <p>Une à deux pages : résultats principaux et diagnostic ergothérapique.</p>
@@ -789,6 +812,11 @@
       <fieldset class="groupe" id="bloc-texte-cr">
         <legend>📝 Texte du compte rendu</legend>
         <p class="note">Le texte suit la saisie. Une section modifiée à la main ne suit plus la saisie, sauf si vous la rétablissez. Les passages entre crochets sont surlignés dans le Word. Chaque partie se replie en touchant son titre.</p>
+        <div class="ortho" id="ortho">
+          <button type="button" class="bouton bouton-second" data-action="ortho">🔎 Vérifier l'orthographe</button>
+          <p class="note">La vérification se fait sur cet appareil : le texte n'est envoyé nulle part. Elle repère les mots mal écrits et les mots répétés, pas les accords ni la grammaire : une relecture reste nécessaire.</p>
+          <div id="ortho-resultats" aria-live="polite"></div>
+        </div>
         <div id="sections"></div>
       </fieldset>
 
@@ -866,7 +894,7 @@
           <img id="apercu-logo-cabinet" class="apercu-logo" alt="Logo du cabinet" hidden>
           <div class="barre-actions">
             <label class="bouton bouton-second bouton-petit">Choisir le logo
-              <input type="file" accept="image/*" data-action="logo-cabinet" class="masque"></label>
+              <input type="file" accept="image/*,.heic,.heif" data-action="logo-cabinet" class="masque"></label>
             <button type="button" class="bouton-lien" data-action="retirer-logo-cabinet" hidden>Retirer le logo</button>
           </div>
         </div>
@@ -912,7 +940,7 @@
         </div>
         <div class="barre-actions">
           <label class="bouton bouton-second">📷 Photo (facultative)
-            <input type="file" accept="image/*" data-action="photo-carte" class="masque"></label>
+            <input type="file" accept="image/*,.heic,.heif" data-action="photo-carte" class="masque"></label>
           <span class="note" id="carte-photo-etat"></span>
           <button type="button" class="bouton" data-action="ajouter-carte">Ajouter la carte</button>
         </div>
@@ -1062,6 +1090,7 @@
   <script src="js/sensot-photos.js"></script>
   <script src="js/sensot-jeu.js"></script>
   <script src="js/pdf.js"></script>
+  <script src="js/ortho.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

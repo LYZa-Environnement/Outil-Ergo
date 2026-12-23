@@ -9,7 +9,7 @@
   const MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
   const CLE_REGLAGES = "outil-ergo:reglages";
   const CLE_BROUILLON = "outil-ergo:brouillon";
-  const RADIOS_EFFACABLES = ["sexe", "lateralite", "reperage", "c2"];
+  const RADIOS_EFFACABLES = ["occSommeilNiveau", "occHabillageNiveau", "occAlimentationNiveau", "occHygieneNiveau", "occLoisirsNiveau", "occDeplacementsNiveau", "sexe", "lateralite", "reperage", "c2"];
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
@@ -249,8 +249,6 @@
   }
 
   function construireListes() {
-    $("#bilans-courants").innerHTML = B.BILANS_COURANTS.map((b) =>
-      `<label><input type="checkbox" value="${b.id}" data-liste="bilansUtilises"><span>${esc(b.texte({ sujetMin: "l'enfant" }))}</span></label>`).join("");
     $("#prise").innerHTML = `<option value="">Non précisé</option>` + B.PRISES.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join("");
     $("#mode-copie").innerHTML = `<option value="">Non précisée</option>` + B.MODES_COPIE.map((m) => `<option value="${m.id}">${esc(m.label)}</option>`).join("");
     $("#remarques").innerHTML = B.REMARQUES.map((x) => `<label><input type="checkbox" value="${x.id}" data-liste="remarques"><span>${esc(x.label)}</span></label>`).join("");
@@ -502,7 +500,7 @@
     dossier.avqParents = n;
     apresImport("occupations", "#bloc-avq-parents", "details.avq-domaine");
     const total = O.DOMAINES_AVQP.reduce((t, d) => t + O.nbQuestionsAvqp(d.id, reglages.avqLibelles), 0);
-    annoncer(r.nombre + " réponses importées, à consulter dans « Autonomie dans les activités quotidiennes »" + (total > r.nombre ? " (" + (total - r.nombre) + " sans réponse)" : ""));
+    annoncer(r.nombre + " réponses importées, synthèse dans « Autonomie dans les activités quotidiennes »" + (total > r.nombre ? " (" + (total - r.nombre) + " sans réponse)" : ""));
   }
   function apresImport(onglet, bloc, details) {
     nonEnregistre = true;
@@ -829,12 +827,12 @@
   /* ---------- Occupations : autonomie, MCRO, OT'Hope, tri de cartes ; DCDQ ---------- */
 
   // Questionnaire d'autonomie rempli par les parents : PDF à envoyer avant le rendez-vous, puis import du PDF rempli.
-  // Les réponses sont seulement consultées par l'ergothérapeute : elles ne vont pas dans le compte rendu.
+  // Une synthèse visuelle aide à préparer l'entretien ; le compte rendu en reprend quelques lignes.
   function htmlAvqParents() {
     const lib = O.libellesAvqp(reglages.avqLibelles);
     return `<div class="sous-bloc" id="bloc-avq-parents">
-      <h4 class="sous-groupe">📨 Questionnaire des parents <small>(pour vous seulement)</small></h4>
-      <p class="note">${esc(lib.titre)} (${esc(B.min(lib.source))}). Envoyez le PDF aux parents avant le rendez-vous, puis importez le PDF rempli : vous pourrez relire leurs réponses ici. <strong>Elles n'apparaissent pas dans le compte rendu.</strong></p>
+      <h4 class="sous-groupe">📨 Questionnaire des parents</h4>
+      <p class="note">${esc(lib.titre)} (${esc(B.min(lib.source))}). Envoyez le PDF aux parents avant le rendez-vous, puis importez le PDF rempli : une synthèse s'affiche ici pour préparer l'entretien. Le compte rendu en reprend quelques lignes, modifiables ; le détail des réponses et les remarques n'y vont pas.</p>
       <div class="barre-actions barre-eso-pdf">
         <button type="button" class="bouton bouton-second bouton-petit" data-action="avq-pdf">📄 PDF à remplir pour les parents</button>
         <label class="bouton bouton-second bouton-petit">📥 Importer le PDF rempli
@@ -844,6 +842,44 @@
       <p class="calcule etat-avq-parents" aria-live="polite"></p>
       <div class="consult-avq" id="consult-avq-parents"></div>
     </div>`;
+  }
+  // Synthèse visuelle : domaines à aborder en premier, vue d'ensemble, points à clarifier.
+  function htmlSyntheseAvqParents(q) {
+    const sy = O.syntheseAvqParents(q, reglages.avqLibelles);
+    const s = (n) => (n > 1 ? "s" : "");
+    const priorites = sy.explorer.slice(0, 3), suite = sy.explorer.slice(3);
+    const carte = (d, i) => `<li class="avqs-carte">
+        <p class="avqs-titre"><span class="avqs-num" aria-hidden="true">${i + 1}</span><strong>${esc(d.nom)}</strong></p>
+        <p class="avqs-raisons">${d.raisons.map((r) => `<span>${esc(r)}</span>`).join("")}</p>
+        ${d.difficultes.length ? `<ul>${d.difficultes.slice(0, 4).map((it) => `<li>${esc(it.libelle)} : <strong>${esc(B.min(it.reponse))}</strong>${it.remarque ? ` <em>« ${esc(it.remarque)} »</em>` : ""}</li>`).join("")}</ul>` : ""}
+        ${d.difficultes.length > 4 ? `<p class="avqs-plus">+ ${d.difficultes.length - 4} autre${s(d.difficultes.length - 4)} dans le détail</p>` : ""}
+        ${d.precision ? `<p>Souhait des parents : « ${esc(d.precision)} »</p>` : ""}
+        ${d.aides ? `<p>Aides en place : ${esc(d.aides)}</p>` : ""}
+        <p class="avqs-question">💬 ${esc(d.question)}</p>
+      </li>`;
+    const seg = (n, classe) => (n ? `<span class="avqs-seg ${classe}" style="flex-grow:${n}">${n}</span>` : "");
+    const ligne = (d) => `<li class="avqs-ligne">
+        <span class="avqs-nom">${esc(d.nom)}${d.rang && d.rang <= 3 ? ` <span class="avqs-rang">⭐ priorité ${d.rang}</span>` : ""}</span>
+        ${d.cotes ? `<span class="avqs-barre" role="img" aria-label="${d.nd} difficulté${s(d.nd)}, ${d.parfois} parfois, ${d.acquis} sans difficulté">${seg(d.nd, "avqs-dif")}${seg(d.parfois, "avqs-parf")}${seg(d.acquis, "avqs-acq")}</span>` : `<span class="avqs-vide">pas de réponse</span>`}
+        <span class="avqs-auto">${d.autonome === "oui" ? "autonome" : d.autonome === "non" ? "<strong>pas autonome</strong>" : ""}</span>
+      </li>`;
+    const points = sy.clarifier.map((c) => `<li><strong>${esc(c.nom)}</strong> : ${esc(c.texte)}${/\?$/.test(c.texte) ? "" : "."}</li>`);
+    if (sy.manquantes.length) points.push(`<li><strong>Questions sans réponse</strong> : ${sy.manquantes.map((d) => esc(d.nom) + " (" + d.manquantes + ")").join(", ")}.</li>`);
+    if (sy.sansReponse.length) points.push(`<li><strong>Domaine${s(sy.sansReponse.length)} non rempli${s(sy.sansReponse.length)}</strong> : ${sy.sansReponse.map((d) => esc(d.nom)).join(", ")}.</li>`);
+    const autresAides = sy.aides.filter((d) => priorites.indexOf(d) < 0);
+    if (autresAides.length) points.push(`<li><strong>Autres aides en place</strong> : ${autresAides.map((d) => esc(d.nom) + " (" + esc(d.aides) + ")").join(" ; ")}.</li>`);
+    if (q.complement.trim()) points.push(`<li><strong>Ajouté par les parents</strong> : « ${esc(q.complement.trim())} »</li>`);
+    return `<div class="avqs">
+      <h5>🎯 À aborder en premier</h5>
+      ${priorites.length ? `<ol class="avqs-cartes">${priorites.map(carte).join("")}</ol>` : `<p class="note">Aucun domaine ne ressort nettement.</p>`}
+      ${suite.length ? `<p class="avqs-suite">Ensuite : ${suite.map((d) => `<strong>${esc(d.nom)}</strong> (${esc(d.raisons.join(", "))})`).join(" ; ")}.</p>` : ""}
+      <h5>📊 Vue d'ensemble</h5>
+      <p class="avqs-legende"><span class="avqs-dif"></span>difficulté <span class="avqs-parf"></span>parfois <span class="avqs-acq"></span>sans difficulté <small>(nombre de réponses)</small></p>
+      <ul class="avqs-lignes">${sy.domaines.map(ligne).join("")}</ul>
+      ${points.length ? `<h5>❓ À clarifier</h5><ul class="avqs-points">${points.join("")}</ul>` : ""}
+      <p class="note">Repères tirés des réponses des parents, pour orienter l'échange : ce n'est pas un score.</p>
+    </div>
+    <h5 class="avqs-detail">Détail des réponses</h5>`;
   }
   function majAvqParents() {
     const zone = $("#consult-avq-parents");
@@ -868,20 +904,26 @@
       </details>`;
     };
     zone.innerHTML = (info.length ? `<p class="consult-info">${info.map((x) => esc(x[0]) + " : <strong>" + esc(x[1]) + "</strong>").join(" · ")}</p>` : "") +
-      an.map(domaine).join("") +
+      htmlSyntheseAvqParents(q) + an.map(domaine).join("") +
       (prio.length ? `<details class="avq-domaine"><summary>Priorités des parents <span class="avq-compte">${prio.length} domaine${prio.length > 1 ? "s" : ""}</span></summary><ol class="consult-liste">${prio.map((d) =>
         `<li>${q.priorites[d.id].rang ? "<strong>" + esc(q.priorites[d.id].rang) + ".</strong> " : ""}${esc(d.nom)}${q.priorites[d.id].precision ? ` <span class="consult-rem">${esc(q.priorites[d.id].precision)}</span>` : ""}</li>`).join("")}</ol></details>` : "");
   }
 
+  // Grille de l'ergothérapeute : retirée de la saisie. Elle ne s'affiche que dans les anciens dossiers où elle est
+  // déjà remplie, pour que des réponses reprises dans le compte rendu restent visibles et modifiables.
+  function htmlGrilleAvq() {
+    if (!Object.keys(dossier.avq || {}).length) return "";
+    return `<h4 class="sous-groupe">📝 Grille de l'ergothérapeute <small>(ancien dossier)</small></h4>
+      <div class="grille-ergo-avq">
+      <p class="note">Cette grille n'est plus proposée dans les nouveaux bilans. Les réponses de ce dossier restent reprises dans le compte rendu ; touchez une réponse pour l'effacer.</p>
+      ${O.DOMAINES_AVQ.map((dm) => `<h4 class="sous-groupe">${esc(dm.nom)}</h4>` + dm.items.map((it) =>
+        `<div class="item-grille item-avq"><span class="item-label">${esc(B.maj(it.nom))}</span>${pastilles("avq-" + it.id, "avq." + it.id, O.NIVEAUX_AVQ.map((n) => [n.id, n.label]))}</div>`).join("")).join("")}
+      </div>`;
+  }
   function htmlAvq() {
     return `<fieldset class="groupe"><legend>Autonomie dans les activités quotidiennes</legend>
       ${htmlAvqParents()}
-      <h4 class="sous-groupe">📝 Grille de l'ergothérapeute</h4>
-      <div class="grille-ergo-avq">
-      <p class="note">À remplir avec les parents. La grille complète les lignes « À la maison » et « À l'école » du compte rendu ; un besoin d'aide s'ajoute aux occupations du diagnostic.</p>
-      ${O.DOMAINES_AVQ.map((dm) => `<h4 class="sous-groupe">${esc(dm.nom)}</h4>` + dm.items.map((it) =>
-        `<div class="item-grille item-avq"><span class="item-label">${esc(B.maj(it.nom))}</span>${pastilles("avq-" + it.id, "avq." + it.id, O.NIVEAUX_AVQ.map((n) => [n.id, n.label]))}</div>`).join("")).join("")}
-    </div>
+      <div id="grille-avq"></div>
     </fieldset>`;
   }
 
@@ -1250,7 +1292,7 @@
       ${plein ? `<span class="note">${B.PHOTOS_MAX} photos au plus.</span>` : `<div class="barre-actions">
         <button type="button" class="bouton bouton-second bouton-petit" data-action="photo-cam" data-cle="${esc(cle)}" data-titre="${esc(titre)}">📷 Prendre en photo</button>
         <label class="bouton bouton-second bouton-petit">🖼️ Choisir un fichier
-          <input type="file" accept="image/*" multiple data-action="photo-ajout" data-cle="${esc(cle)}" class="masque" aria-label="Choisir des photos : ${esc(titre)}"></label>
+          <input type="file" accept="image/*,.heic,.heif" multiple data-action="photo-ajout" data-cle="${esc(cle)}" class="masque" aria-label="Choisir des photos : ${esc(titre)}"></label>
       </div>`}</div>
       ${l.length ? `<div class="vignettes-photos">${l.map((p, i) => `<figure class="vignette-photo"><img src="${esc(p.donnees)}" alt="${esc(titre)}, photo ${i + 1}">
         <button type="button" class="bouton-lien" data-action="photo-retirer" data-cle="${esc(cle)}" data-i="${i}">Retirer</button></figure>`).join("")}</div>` : ""}`;
@@ -2564,6 +2606,13 @@
   function tempsChronoManos() { return chronoManos ? chronoManos.cumul + (chronoManos.debut ? (performance.now() - chronoManos.debut) / 1000 : 0) : 0; }
   function afficherChronoManos() {
     if (!chronoManos) return;
+    const def = reglages.manosGrille && reglages.manosGrille.classes[classeManosCourante().classe];
+    const ep = def && def.epreuves.find((x) => x.id === chronoManos.ep);
+    if (ep && ep.tmax && chronoManos.debut && tempsChronoManos() >= ep.tmax) {
+      chronoManos.cumul = ep.tmax; chronoManos.debut = 0;
+      arreterChronoManos(true);
+      return annoncer("Temps limite atteint (" + ep.tmax / 60 + " min) : le chronomètre s'est arrêté.");
+    }
     const o = $("#manos-chrono-" + chronoManos.ep);
     if (o) o.textContent = B.formaterNombre(Math.floor(tempsChronoManos() * 10) / 10, 1) + " s" + (chronoManos.debut ? "" : " (en pause)");
   }
@@ -3071,7 +3120,8 @@
       <div class="test-corps"${fait ? "" : " hidden"}>
         ${s.lignes.map((l, i) => htmlLigneTest(t, l, i)).join("")}
         <button type="button" class="bouton bouton-second" data-ajouter-epreuve="${t.id}">Ajouter une épreuve</button>
-        ${t.id === "manos" ? `<p class="note">Pour coter le Man.O.S épreuve par épreuve (critères, temps, déviations standard calculées), importez le fichier du cabinet dans les réglages : il contient la grille et les normes.</p>` : ""}
+        ${t.id === "manos" ? `<p class="note">Pour coter le Man.O.S épreuve par épreuve (critères, temps, déviations standard calculées), importez une fois le fichier du cabinet : il contient la grille et les normes, et reste sur cet appareil.</p>
+        <label class="bouton bouton-second bouton-petit">📥 Importer le fichier du cabinet<input type="file" accept=".json,application/json" data-action="importer-normes" class="masque"></label>` : ""}
         <label class="champ"><span>Observations générales</span><textarea data-test="${t.id}" data-tchamp="notes" rows="2">${esc(s.notes)}</textarea></label>
         ${htmlPassation(t.id)}
       </div>
@@ -3265,6 +3315,7 @@
     $$("[data-grille-note]").forEach((el) => { el.value = dossier.grilleNotes[el.dataset.grilleNote] || ""; });
     if ($$('[data-chemin^="othope.items."][type="text"]').length !== dossier.othope.items.length) $("#othope-libre").innerHTML = htmlOthopeLibre();
     remplirCasesCartes();
+    if ($("#grille-avq")) $("#grille-avq").innerHTML = htmlGrilleAvq();
     $$("[data-chemin]").forEach((el) => {
       const v = lireChemin(dossier, el.dataset.chemin);
       const t = v === undefined || v === null ? "" : String(v);
@@ -3287,7 +3338,7 @@
   }
 
   // Réduit la photo (1600 px au plus par défaut, JPEG) pour garder des dossiers légers.
-  function chargerPhoto(fichier, cote) {
+  function lirePhoto(fichier, cote) {
     const max = cote || 1600;
     return new Promise((ok, ko) => {
       const lecteur = new FileReader();
@@ -3310,6 +3361,43 @@
       };
       lecteur.readAsDataURL(fichier);
     });
+  }
+  // Photos HEIC / HEIF (iPhone) : Safari les lit, pas les autres navigateurs. Le décodeur (3 Mo, js/vendor/heic-to) n'est
+  // chargé que si la lecture directe échoue ; la conversion en JPEG se fait sur l'appareil, sans envoi.
+  async function estHeic(fichier) {
+    const o = new Uint8Array(await fichier.slice(0, 12).arrayBuffer());
+    const t = String.fromCharCode.apply(null, o);
+    return t.slice(4, 8) === "ftyp" && ["heic", "heix", "heim", "heis", "hevc", "hevx", "hevm", "hevs", "mif1", "msf1"].indexOf(t.slice(8, 12)) >= 0;
+  }
+  // Bibliothèques lourdes : chargées une seule fois, au moment où elles servent.
+  const scriptsCharges = {};
+  function chargerScript(src, nom) {
+    if (!scriptsCharges[src]) scriptsCharges[src] = new Promise((ok, ko) => {
+      const sc = document.createElement("script");
+      sc.src = src;
+      sc.onload = () => (window[nom] ? ok(window[nom]) : ko(new Error(nom + " absent")));
+      sc.onerror = () => { sc.remove(); ko(new Error(src + " non chargé")); };
+      document.head.appendChild(sc);
+    }).catch((err) => { delete scriptsCharges[src]; throw err; });
+    return scriptsCharges[src];
+  }
+  async function chargerPhoto(fichier, cote) {
+    try { return await lirePhoto(fichier, cote); } catch (err) {
+      if (!(await estHeic(fichier).catch(() => false))) throw err;
+    }
+    annoncer("Conversion de la photo HEIC…");
+    let decodeur;
+    try { decodeur = await chargerScript("js/vendor/heic-to/heic-to.js", "HeicTo"); } catch (err) { throw new Error("Le lecteur de photos HEIC n'a pas pu être chargé. Vérifiez la connexion internet, puis réessayez."); }
+    let minuterie;
+    try {
+      const jpeg = await Promise.race([decodeur({ blob: fichier, type: "image/jpeg", quality: 0.92 }),
+        new Promise((_, ko) => { minuterie = setTimeout(() => ko(new Error("délai dépassé")), 60000); })]);
+      const ph = await lirePhoto(jpeg, cote);
+      annoncer("Photo HEIC convertie");
+      return ph;
+    } catch (err) {
+      throw new Error("Cette photo HEIC n'a pas pu être convertie. Enregistrez-la en JPEG, puis réessayez.");
+    } finally { clearTimeout(minuterie); }
   }
 
   function surSaisie(e) {
@@ -3780,9 +3868,96 @@
     majAvqParents();
     majApercuEso();
     rendreDiagnosticPropose();
+    const annexes = B.modeleAnnexes(dossier, reglages, textes()).annexes;
+    $("#etat-annexes").textContent = annexes.length ? "À joindre au compte rendu. " + annexes.map((x) => x.numero + ". " + x.titre).join(" ; ") + "." : "Aucune figure pour ce bilan (critères du BHK, manipulations dans la main, DCDQ-FE).";
+    $$('[data-doc="annexes"]').forEach((b) => { b.disabled = !annexes.length; });
     $$("fieldset.groupe.replie").forEach(majResumeRepli);
     majACompleter();
     sauverBrouillon();
+  }
+
+  /* ================= Orthographe du compte rendu ================= */
+
+  const OR = window.Ortho;
+  let dicoOrtho = null, usuelsOrtho = null, ignoresOrtho = [], anomaliesOrtho = [], tourOrtho = 0;
+  // Noms de l'enfant, de l'école, des professionnels : jamais signalés.
+  function nomsConnus() {
+    return [dossier.nom, dossier.prenom, dossier.parents, dossier.adresse, dossier.etablissement, dossier.enseignant, dossier.prescripteur, dossier.orientation, reglages.cabinet.nom, reglages.cabinet.adresse]
+      .concat(reglages.praticiens.map((p) => p.nom)).join(" ").split(/[^A-Za-zÀ-ÖØ-öø-ÿŒœ'’-]+/).filter((x) => x.length > 1 && /^[A-ZÀ-Ý]/.test(x));
+  }
+  async function verifierOrtho() {
+    const zone = $("#ortho-resultats");
+    if (!dicoOrtho) {
+      zone.innerHTML = `<p class="note">Chargement du dictionnaire…</p>`;
+      try {
+        const d = await chargerScript("js/vendor/dico-fr/dico-fr.js", "DICO_FR");
+        dicoOrtho = OR.lireDico(d.mots);
+        usuelsOrtho = new Set(d.usuels.split(" "));
+      } catch (e) { zone.innerHTML = `<p class="alerte">Le dictionnaire n'a pas pu être chargé. Vérifiez la connexion internet, puis réessayez.</p>`; return; }
+    }
+    rendreOrtho();
+  }
+  function rendreOrtho() {
+    const tour = ++tourOrtho, vus = {}, ign = ignoresOrtho.concat(reglages.motsPerso, nomsConnus());
+    anomaliesOrtho = [];
+    TOUTES_SECTIONS.forEach((s) => {
+      const t = cr[s.id] ? cr[s.id].texte : "";
+      OR.verifier(dicoOrtho, t, ign).forEach((x) => {
+        const cle = x.type + ":" + x.mot.toLowerCase();
+        if (vus[cle]) return;
+        const fin = x.debut + (x.type === "mot" ? x.mot.length : t.slice(x.debut).search(/[\s\u00a0]/) + 1 + x.mot.length);
+        const a = Math.max(0, x.debut - 45), b = Math.min(t.length, fin + 45);
+        vus[cle] = Object.assign({ titre: B.titreSection(s.titre, dossier), avant: (a ? "…" : "") + t.slice(a, x.debut).split("\n").pop(), extrait: t.slice(x.debut, fin), apres: t.slice(fin, b).split("\n")[0] + (b < t.length ? "…" : "") }, x);
+        anomaliesOrtho.push(vus[cle]);
+      });
+    });
+    const n = anomaliesOrtho.length, zone = $("#ortho-resultats");
+    if (!n) { zone.innerHTML = `<p class="ortho-ok">✅ Aucun mot inconnu ni répété. Pensez à relire les accords.</p>`; return; }
+    zone.innerHTML = `<p class="ortho-bilan"><strong>${n} point${n > 1 ? "s" : ""} à vérifier</strong></p><ul class="ortho-liste">${anomaliesOrtho.map((x, i) => `<li data-ortho-i="${i}">
+      <p class="ortho-contexte"><small>${esc(x.titre)}</small><br>${esc(x.avant)}<mark>${esc(x.extrait)}</mark>${esc(x.apres)}</p>
+      <div class="ortho-choix">${x.type === "repetition" ? `<button type="button" class="bouton bouton-petit" data-ortho="dedoubler">Garder un seul « ${esc(x.mot)} »</button>`
+        : `<span class="ortho-propositions"><small>Recherche…</small></span><span class="ortho-libre"><input type="text" value="${esc(x.mot)}" aria-label="Correction de ${esc(x.mot)}" spellcheck="true"><button type="button" class="bouton bouton-second bouton-petit" data-ortho="libre">Corriger</button></span>`}
+        <button type="button" class="bouton-lien" data-ortho="ignorer">Ignorer</button>${x.type === "mot" ? `<button type="button" class="bouton-lien" data-ortho="ajouter">Ajouter au dictionnaire</button>` : ""}</div></li>`).join("")}</ul>`;
+    // Propositions calculées une par une, pour ne pas bloquer l'écran.
+    let i = 0;
+    const suite = () => {
+      if (tour !== tourOrtho) return;
+      while (i < n && anomaliesOrtho[i].type !== "mot") i++;
+      if (i >= n) return;
+      const l = OR.suggestions(dicoOrtho, anomaliesOrtho[i].mot, usuelsOrtho, 5), el = $(`[data-ortho-i="${i}"] .ortho-propositions`);
+      if (el) el.innerHTML = l.length ? l.map((m, k) => `<button type="button" class="bouton ${k ? "bouton-second " : ""}bouton-petit" data-ortho="mot" data-mot="${esc(m)}">${esc(m)}</button>`).join("") : "<small>Pas de proposition.</small>";
+      i++;
+      setTimeout(suite, 0);
+    };
+    setTimeout(suite, 0);
+  }
+  // Corrige à la source (le champ saisi), pour que le compte rendu continue de suivre la saisie ; sinon dans la section retouchée à la main.
+  function corrigerPartout(f) {
+    let n = 0;
+    const passer = (el) => {
+      const v = f(el.value);
+      if (v === el.value) return;
+      el.value = v; n++;
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    const champs = $$('.panneau textarea, .panneau input[type="text"]').filter((el) => !el.closest("#ortho, #p-reglages, #p-seances"));
+    champs.filter((el) => !el.dataset.section).forEach(passer);
+    champs.filter((el) => el.dataset.section).forEach(passer);
+    return n;
+  }
+  function surOrtho(el) {
+    const li = el.closest("[data-ortho-i]"), x = anomaliesOrtho[Number(li.dataset.orthoI)], quoi = el.dataset.ortho;
+    if (!x) return;
+    if (quoi === "ignorer") ignoresOrtho.push(x.mot);
+    else if (quoi === "ajouter") { reglages.motsPerso.push(x.mot); sauverReglages(); annoncer("« " + x.mot + " » ajouté au dictionnaire"); }
+    else {
+      const par = quoi === "mot" ? el.dataset.mot : quoi === "libre" ? $("input", li).value.trim() : "";
+      if (quoi !== "dedoubler" && (!par || par === x.mot)) return annoncer("Écrivez la correction, ou touchez « Ignorer ».");
+      const n = corrigerPartout(quoi === "dedoubler" ? (t) => OR.dedoubler(t, x.mot) : (t) => OR.remplacer(t, x.mot, par));
+      annoncer(n ? "Corrigé" : "Ce passage est écrit par l'outil : corrigez-le dans le texte de la section.");
+      if (!n) ignoresOrtho.push(x.mot);
+    }
+    rendreOrtho();
   }
 
   /* ================= Rendu du document ================= */
@@ -3915,6 +4090,7 @@
   const DOCS = {
     "compte-rendu": { titre: "Compte rendu de bilan", prefixe: "Bilan_ergo", modele: () => modele() },
     "bilan-synthese": { titre: "Bilan synthétique", prefixe: "Bilan_synthese", modele: () => B.modeleBilanSynthese(dossier, reglages, textes()) },
+    annexes: { titre: "Annexes du compte rendu", prefixe: "Bilan_ergo_annexes", modele: () => B.modeleAnnexes(dossier, reglages, textes()) },
     ecole: { titre: "Synthèse pour l'école", prefixe: "Synthese_ecole", modele: () => modeleEcole() },
     suivi: { titre: "Plan de suivi", prefixe: "Plan_suivi", modele: () => U.modeleSuivi(dossier, reglages) },
     livret: { titre: "Carnet d'activités pour les parents", prefixe: "Carnet_activites", modele: () => U.modeleLivret(dossier, reglages) },
@@ -3931,7 +4107,8 @@
     const doc = DOCS[id];
     let octets;
     try { octets = W.construire(await avecImages(doc.modele())); } catch (e) { annoncer("Le document n'a pas pu être créé : " + e.message); return; }
-    await telecharger(nomFichier(doc.prefixe, "docx"), octets, MIME_DOCX, doc.titre + " téléchargé");
+    await telecharger(nomFichier(doc.prefixe, "docx"), octets, MIME_DOCX, doc.titre + " téléchargé" + (id === "annexes" ? "es" : "") +
+      (id === "compte-rendu" && B.modeleAnnexes(dossier, reglages, textes()).annexes.length ? ". Pensez à joindre les annexes (bouton « Word » de la carte Annexes)." : ""));
   }
 
   // Styles du document pour la page à imprimer (version partagée, où l'impression directe n'est pas permise).
@@ -4579,7 +4756,7 @@
     const t = (k) => String(d[k] || "").trim();
     const etat = {
       dossier: !!(t("prenom") || t("nom")),
-      anamnese: ["devTrajectoire", "devMoteur", "devLangage", "envFamilial", "envSuivis", "envParcours", "occSommeil", "occHabillage", "occAlimentation", "ecoleAmenagements"].some(t),
+      anamnese: ["devTrajectoire", "devMoteur", "devLangage", "devAntecedents", "envFamilial", "envSuivis", "envParcours", "occSommeil", "occHabillage", "occAlimentation", "ecoleAmenagements"].some(t),
       occupations: O.commence(d),
       ecriture: Object.keys(d.grille).length > 0 || d.auto.fait === "oui" || !!t("prise"),
       bhk: !!t("vitesse") || Object.keys(d.lignes).length > 0,
@@ -4635,7 +4812,7 @@
     const repris = [];
     if (!dossier.prenom.trim() && !dossier.nom.trim()) {
       ["prenom", "nom", "sexe", "naissance", "parents", "adresse", "prescripteur", "etablissement", "enseignant", "lateralite",
-        "devTrajectoire", "devMoteur", "devLangage", "envFamilial", "envSuivis", "envParcours"].forEach((k) => { dossier[k] = ancien[k]; });
+        "devTrajectoire", "devMoteur", "devLangage", "devAntecedents", "envFamilial", "envSuivis", "envParcours"].forEach((k) => { dossier[k] = ancien[k]; });
       repris.push("identité et anamnèse");
     }
     if (!dossier.motif.trim()) dossier.motif = "Réévaluation en ergothérapie, à la suite du bilan du " + B.dateCourte(ancien.passation) + ".";
@@ -5155,6 +5332,7 @@
     }
     if (el.dataset.appliquer) return appliquerAnalyse(el.dataset.appliquer);
     if (el.dataset.reproposerDiag) return reproposerDiagnostic(el.dataset.reproposerDiag);
+    if (el.dataset.ortho) return surOrtho(el);
     if (el.dataset.manosChrono) return basculerChronoManos(el.dataset.manosChrono);
     if (el.dataset.ajuriChrono) return basculerChronoAjuri(el.dataset.ajuriChrono);
     if (el.dataset.lpChrono) return basculerChronoLespargot();
@@ -5351,6 +5529,7 @@
       case "fermer-apercu": return fermerApercu();
       case "imprimer": return imprimerDoc("compte-rendu");
       case "copier": return copier();
+      case "ortho": return verifierOrtho();
       case "effacer-cotation": {
         const avant = instantane();
         dossier.lignes = {}; dossier.c1 = ""; dossier.c2 = ""; dossier.tailleMm = ""; dossier.adoTermine = "";
@@ -5540,7 +5719,7 @@
     } else if (action === "importer-normes") {
       lireFichier(e.target).then((obj) => {
         const faits = appliquerContenusCabinet(obj, true);
-        if (!faits.length) throw new Error("Ce fichier ne contient ni normes du BHK ni texte de questionnaire.");
+        if (!faits.length) throw new Error("Ce fichier ne contient ni normes ni texte de questionnaire.");
         sauverReglages(); construireNormes(); remplirReglages(); construireAuto(); construireSenso(); construireOccupation(); remplirFormulaire(); majTout();
         annoncer("Importé : " + faits.join(", "));
       }).catch((err) => annoncer(err.message));

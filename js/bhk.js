@@ -266,8 +266,9 @@
       lignes: [["copie", "Copie de texte", "ds"], ["repetition", "Répétition", "ds"], ["dictee", "Dictée", "ds"]] },
   ];
 
-  // Le questionnaire d'autonomie des parents (AVQ) sert à préparer l'entretien : ses réponses ne vont pas dans le compte rendu.
-  const AVQ_PARENTS_DANS_CR = false;
+  // Le questionnaire d'autonomie des parents (AVQ) sert à préparer l'entretien. Le compte rendu en reprend une courte synthèse
+  // (section « avqParents »), mais ses réponses n'alimentent pas le diagnostic proposé.
+  const AVQ_PARENTS_DANS_DIAGNOSTIC = false;
 
   // Manipulations dans la main (Exner, Benbow) : cotation de 0 à 3 par main.
   const MANIPULATIONS = [
@@ -299,13 +300,11 @@
     ["Préfèrerais-tu utiliser un autre moyen pour écrire ?", "satisfaction"],
   ];
 
-  const BILANS_COURANTS = [
-    { id: "entretien", texte: (a) => "Entretien avec les parents et " + a.sujetMin },
-    { id: "comptes-rendus", texte: (a) => "Lecture des comptes rendus des professionnels qui suivent " + a.sujetMin },
-    { id: "questionnaire", texte: () => "Questionnaire d'auto-évaluation de l'écriture" },
-    { id: "productions", texte: () => "Observation des productions réalisées en classe" },
-    { id: "ordinateur", texte: () => "Mise en situation avec l'outil informatique" },
-  ];
+  // Domaine de chaque bilan normé, entre parenthèses dans la liste « Bilans utilisés » du compte rendu.
+  const DOMAINES_TESTS = {
+    lespargot: "lenteur d'écriture", ajuriaguerra: "vitesse d'écriture", dtvp3: "perception visuelle", nepsy2: "traitements visuospatiaux",
+    mabc3: "motricité", manos: "outils scolaires", evic: "frappe au clavier",
+  };
 
   // Questionnaire d'auto-évaluation : nombre de réponses dans chaque colonne et difficultés fréquentes par domaine.
   function syntheseAuto(auto, reglages) {
@@ -617,6 +616,7 @@
       seuilInferieur: 1, seuilPatho: 1.5, seuilSuperieur: 1,
       inverserQualite: true,
       brouillon: true,
+      motsPerso: [],
       autoNom: NOM_AUTO,
       autoQuestions: QUESTIONS_AUTO.map((q) => q[0]),
       autoDomaines: QUESTIONS_AUTO.map((q) => q[1]),
@@ -652,6 +652,8 @@
     if (out.seuilPatho < out.seuilInferieur) out.seuilPatho = out.seuilInferieur;
     if (r.inverserQualite !== undefined) out.inverserQualite = !!r.inverserQualite;
     if (r.brouillon !== undefined) out.brouillon = !!r.brouillon;
+    // Mots ajoutés au dictionnaire par l'ergothérapeute (vérification de l'orthographe).
+    if (Array.isArray(r.motsPerso)) out.motsPerso = r.motsPerso.map((x) => texte(x).trim().slice(0, 40)).filter(Boolean).slice(-2000);
     // Questionnaire d'auto-appréciation : celui du cabinet par défaut ; des libellés vides (anciens réglages) le laissent en place.
     if (typeof r.autoNom === "string" && r.autoNom.trim() && r.autoNom !== "Questionnaire d'auto-appréciation de l'écriture") out.autoNom = r.autoNom;
     const libellesSaisis = Array.isArray(r.autoQuestions) && r.autoQuestions.some((q) => texte(q).trim());
@@ -707,8 +709,8 @@
   const CHAMPS_TEXTE = [
     "prenom", "nom", "sexe", "naissance", "parents", "adresse", "passation", "prescripteur", "etablissement", "groupe", "enseignant",
     "motif", "orientation", "bilansLibre",
-    "devTrajectoire", "devMoteur", "devLangage", "envFamilial", "envSuivis", "envParcours",
-    "occSommeil", "occHabillage", "occAlimentation", "occHygiene", "occLoisirs", "occDeplacements", "occIndependant", "occSynthese",
+    "devTrajectoire", "devMoteur", "devLangage", "devAntecedents", "envFamilial", "envSuivis", "envParcours",
+    "occSommeil", "occHabillage", "occAlimentation", "occHygiene", "occLoisirs", "occDeplacements", "occSommeilNiveau", "occHabillageNiveau", "occAlimentationNiveau", "occHygieneNiveau", "occLoisirsNiveau", "occDeplacementsNiveau", "occIndependant", "occSynthese",
     "ecoleAmenagements", "ecoleHumain", "ecoleClasse", "ecoleProductions",
     "ecoleNotes", "ecoleDictee", "ecoleLecture", "ecoleOrganisation", "ecoleAgenda", "ecoleOutils", "ecoleDevoirs", "ecoleNumerique", "ecoleAttention", "ecoleRecreation",
     "lateralite", "prise", "priseDetail", "motivation", "envFeuille", "envOutil", "envLieu",
@@ -1166,6 +1168,7 @@
     { id: "environnement", titre: "Environnement de {enfant}", niveau: 2 },
     { id: "maison", titre: "À la maison", niveau: 3, groupes: ["occupations"] },
     { id: "ecole", titre: "À l'école", niveau: 3, groupes: ["occupations"] },
+    { id: "avqParents", titre: "Autonomie au quotidien selon les parents", niveau: 3, groupes: ["occupations"] },
     { id: "mcro", titre: "Priorités de {enfant} et de sa famille (MCRO)", niveau: 3, groupes: ["occupations"] },
     { id: "othope", titre: "Auto-évaluation des occupations par {enfant} (OT'Hope)", niveau: 3, groupes: ["occupations"] },
     { id: "cartesActivites", titre: "Tri de cartes : activités du quotidien", niveau: 3, groupes: ["occupations"] },
@@ -1423,8 +1426,8 @@
       g.forEach((x) => { if (x.id === "lisibilite") ajoutOcc("ecrit-classe", "auto-appréciation : lisibilité"); if (x.id === "vitesse") ajoutOcc("copie", "auto-appréciation : vitesse"); });
     }
 
-    // Questionnaire d'autonomie rempli par les parents : consulté par l'ergothérapeute, hors compte rendu.
-    if (AVQ_PARENTS_DANS_CR && d.avqParents.fait === "oui") {
+    // Questionnaire d'autonomie rempli par les parents : hors diagnostic proposé.
+    if (AVQ_PARENTS_DANS_DIAGNOSTIC && d.avqParents.fait === "oui") {
       const q = d.avqParents, SRC = "questionnaire d'autonomie (parents)";
       const an = Occup.analyseAvqParents(q, reg.avqLibelles);
       const libDefaut = JSON.stringify(Occup.libellesAvqp(reg.avqLibelles).domaines.ecole) === JSON.stringify(Occup.LIBELLES_AVQP.domaines.ecole);
@@ -1484,6 +1487,7 @@
 
     // Occupations : grille d'autonomie, MCRO, tri de cartes, DCDQ
     Occup.occupationsAvq(d.avq).forEach((id) => ajoutOcc(id, "grille d'autonomie"));
+    Occup.aidesMaison(d).forEach((it) => ajoutOcc(it.occ, "à la maison : " + min(Occup.niveauMaison(d, it).label)));
     const m = Occup.calculMcro(d.mcro);
     if (d.mcro.fait === "oui") {
       const peu = m.problemes.filter((pb) => pb.r1 !== null && pb.r1 <= 5);
@@ -1530,7 +1534,7 @@
     if (s.dunnEnfant.fait === "oui" || s.dunnScolaire.fait === "oui") l.push("le profil sensoriel 2 de Dunn");
     if (s.eso.fait === "oui") l.push("l'ESO");
     if (s.sensot.fait === "oui") l.push("le SensOT-dir");
-    if (AVQ_PARENTS_DANS_CR && d.avqParents.fait === "oui") l.push("le questionnaire d'autonomie rempli par les parents");
+    if (AVQ_PARENTS_DANS_DIAGNOSTIC && d.avqParents.fait === "oui") l.push("le questionnaire d'autonomie rempli par les parents");
     if (Object.keys(d.avq).length) l.push("la grille d'autonomie");
     if (d.mcro.fait === "oui") l.push("la MCRO");
     if (d.othope.fait === "oui") l.push("l'OT'Hope");
@@ -1590,7 +1594,7 @@
     let II;
     if (preuves.length) II = { etat: "oui", texte: joindre(preuves) };
     else if (d.dcdq.fait === "oui" && q.indication === false) II = { etat: "non", texte: "DCDQ-FE : probablement pas de TDC, sans retentissement relevé par ailleurs" };
-    else II = { etat: "?", texte: "retentissement à documenter (DCDQ-FE, grille d'autonomie, entretien)" };
+    else II = { etat: "?", texte: "retentissement à documenter (DCDQ-FE, MCRO, entretien)" };
     // Critères III et IV : renseignés par l'ergothérapeute.
     const III = d.tdc.debut === "oui" ? { etat: "oui", texte: "difficultés motrices présentes depuis la petite enfance" }
       : d.tdc.debut === "non" ? { etat: "non", texte: "début des difficultés plus tardif" } : { etat: "?", texte: "à préciser à l'anamnèse" };
@@ -1716,30 +1720,17 @@
     // Motif
     out.motif = ou(maj(d.motif.trim()), "[Motif du bilan à compléter.]") + (d.orientation.trim() ? " Orientation par " + point(d.orientation.trim()) : "");
 
-    // Bilans utilisés
+    // Bilans utilisés : seulement les bilans normés (comparés à un étalonnage), en une phrase pour tenir peu de place.
+    // Entretien, observations, questionnaires et outils sans norme restent décrits dans leurs propres sections.
     {
-      const l = BILANS_COURANTS.filter((b) => d.bilansUtilises.indexOf(b.id) >= 0).map((b) => b.texte(a));
-      if (r.complet || r.vitesse !== null) l.push(r.version === "ado" ? "BHK ado : échelle d'évaluation rapide de l'écriture chez l'adolescent" : "BHK : échelle d'évaluation rapide de l'écriture chez l'enfant");
-      if (Object.keys(d.grille).length) l.push("Grille d'observation de l'écriture");
-      tests.filter((t) => t.fait).forEach((t) => l.push(t.titre));
-      const s = d.senso;
-      if (s.otipis.fait === "oui") l.push("Observations cliniques OTIPIS au cours du bilan sensoriel");
-      if (s.dunnEnfant.fait === "oui") l.push("Profil sensoriel 2 de Dunn : questionnaire enfant, rempli par " + (s.dunnEnfant.repondant.trim() || "les parents"));
-      if (s.dunnScolaire.fait === "oui") l.push("Profil sensoriel 2 de Dunn : compagnon scolaire, rempli par " + (s.dunnScolaire.repondant.trim() || "l'enseignant"));
-      if (s.eso.fait === "oui") l.push("Profil de l'engagement sensori-occupationnel (ESO) : questionnaire parental");
-      if (s.sensot.fait === "oui") l.push("SensOT-dir (version enfant)");
-      if (d.manip.fait === "oui") l.push("Exner et Benbow : évaluation des manipulations fines dans la main");
-      if (d.auto.fait === "oui") l.push(reg.autoNom);
-      if (AVQ_PARENTS_DANS_CR && d.avqParents.fait === "oui") l.push("Questionnaire sur l'autonomie dans les activités de la vie quotidienne, rempli par " + (d.avqParents.repondant.trim() || "les parents") + (reg.avqLibelles.source.trim() ? " (" + min(reg.avqLibelles.source.trim().replace(/[.]+$/, "")) + ")" : ""));
-      if (Object.keys(d.avq).length) l.push("Grille d'autonomie dans les activités quotidiennes");
-      if (d.mcro.fait === "oui") l.push("Mesure canadienne du rendement occupationnel (MCRO)");
-      if (d.othope.fait === "oui") l.push("OT'Hope : auto-évaluation des occupations par " + a.sujetMin);
-      if (d.cartes.activites.fait === "oui") l.push("Tri de cartes sur écran : activités du quotidien");
-      if (d.clavier.fait === "oui") l.push("EViC : évaluation de la vitesse de frappe au clavier (" + Clavier.SOURCE.court + ")");
-      if (d.dcdq.fait === "oui") l.push("DCDQ-FE : questionnaire sur le développement de la coordination (version en français pour l'Europe), rempli par " + (d.dcdq.repondant.trim() || "les parents"));
-      if (d.tdc.fait === "oui") l.push("Repères des recommandations internationales sur le TDC (" + SOURCE_TDC.court + ")");
-      lignesDe(d.bilansLibre).forEach((x) => l.push(maj(x)));
-      out.bilans = l.length ? l.map((x) => "– " + x).join("\n") : "[Bilans utilisés à compléter.]";
+      const l = [];
+      if (r.complet || r.vitesse !== null) l.push(r.version === "ado" ? "BHK ado (écriture)" : "BHK (écriture)");
+      tests.filter((t) => t.fait).forEach((t) => l.push(t.court + (DOMAINES_TESTS[t.id] ? " (" + DOMAINES_TESTS[t.id] + ")" : "")));
+      const dunn = [d.senso.dunnEnfant.fait === "oui" ? "enfant" : "", d.senso.dunnScolaire.fait === "oui" ? "scolaire" : ""].filter(Boolean);
+      if (dunn.length) l.push("Profil sensoriel 2 de Dunn (" + (dunn.length > 1 ? "questionnaires " : "questionnaire ") + joindre(dunn) + ")");
+      if (d.dcdq.fait === "oui") l.push("DCDQ-FE (coordination)");
+      lignesDe(d.bilansLibre).forEach((x) => l.push(maj(x.replace(/[.;,\s]+$/, ""))));
+      out.bilans = l.length ? point(l.join(", ")) : "[Bilans utilisés à compléter.]";
     }
 
     // Anamnèse
@@ -1747,6 +1738,7 @@
       "Trajectoire développementale : " + ou(d.devTrajectoire, "RAS"),
       "Acquisitions motrices : " + ou(d.devMoteur, "RAS"),
       "Développement du langage : " + ou(d.devLangage, "RAS"),
+      "Antécédents familiaux : " + ou(d.devAntecedents, "RAS"),
     ].join("\n");
 
     // Environnement
@@ -1758,20 +1750,15 @@
 
     // Occupations : champs de l'anamnèse complétés par la grille d'autonomie.
     {
-      const ligne = (libelle, champ, domaine) => {
-        const libre = texte(d[champ]).trim();
-        const grille = domaine ? Occup.phraseAvq(d.avq, domaine, a) : "";
-        return libelle + " : " + (libre || grille ? [libre ? point(libre) : "", grille].filter(Boolean).join(" ") : "RAS");
-      };
-      const l = [
-        ligne("Sommeil", "occSommeil"),
-        ligne("Habillage", "occHabillage", "habillage"),
-        ligne("Alimentation", "occAlimentation", "repas"),
-        ligne("Soins d'hygiène", "occHygiene", "hygiene"),
-        ligne("Loisirs", "occLoisirs", "loisirs"),
-        ligne("Déplacements", "occDeplacements", "deplacements"),
-      ];
-      if (d.occIndependant === "oui") l.push(a.sujet + " est indépendant" + a.e + " pour l'ensemble de ses activités quotidiennes.");
+      const l = Occup.ITEMS_MAISON.map((it) => {
+        const libre = texte(d[it.champ]).trim(), niv = Occup.niveauMaison(d, it);
+        const grille = it.avq ? Occup.phraseAvq(d.avq, it.avq, a) : "";
+        const parts = [niv ? point(maj(niv.texte)) : "", libre ? point(niv ? maj(libre) : libre) : "", grille].filter(Boolean);
+        return it.nom + " : " + (parts.length ? parts.join(" ") : "RAS");
+      });
+      // Pas de phrase « indépendant pour l'ensemble » si un item indique un besoin d'aide ou de guidance.
+      const besoin = Occup.ITEMS_MAISON.some((it) => { const n = Occup.niveauMaison(d, it); return n && n.id !== "autonome"; });
+      if (d.occIndependant === "oui" && !besoin) l.push(a.sujet + " est indépendant" + a.e + " pour l'ensemble de ses activités quotidiennes.");
       if (d.occSynthese.trim()) l.push(point(maj(d.occSynthese.trim())));
       out.maison = l.join("\n");
     }
@@ -1788,6 +1775,9 @@
       out.ecole = l.join("\n");
     }
 
+
+    // Questionnaire d'autonomie des parents : quelques lignes
+    out.avqParents = Occup.redigerAvqParents(d.avqParents, reg.avqLibelles, a);
 
     // Bilans centrés sur l'occupation
     out.mcro = Occup.redigerMcro(d.mcro, a);
@@ -2158,6 +2148,14 @@
     return g[id] ? [{ type: "graphique", id: id, donnees: g[id], alt: TITRES_GRAPHIQUES[id], largeurCm: LARGEURS_GRAPHIQUES[id] }] : [];
   }
 
+  // Figures sorties du compte rendu et réunies dans un document à part, avec la section qui y renvoie.
+  const FIGURES_ANNEXES = [["bhk-criteres", "bhk"], ["manip", "complementaires"], ["dcdq", "complementaires"]];
+  // Annexes numérotées dans l'ordre, seulement pour les figures présentes et les sections gardées dans le compte rendu.
+  function listeAnnexes(g, tx) {
+    return FIGURES_ANNEXES.filter((x) => blocGraphique(g, x[0]).length && texte(tx(x[1])).trim())
+      .map((x, i) => ({ id: x[0], section: x[1], numero: i + 1, titre: TITRES_GRAPHIQUES[x[0]] }));
+  }
+
   /* ================= Modèle du document ================= */
 
   // Découpe une ligne en segments : libellé en gras avant « : », passages entre crochets surlignés.
@@ -2206,6 +2204,7 @@
     const tx = (id) => (textes && typeof textes[id] === "string" ? textes[id] : gen[id]);
     const blocs = [];
     const g = donneesGraphiques(d, reg);
+    const annexes = listeAnnexes(g, tx);
 
     blocs.push({ type: "titre", texte: "Compte rendu de bilan en ergothérapie" });
 
@@ -2259,8 +2258,8 @@
           ].concat(lignes).concat([{ cellules: [cellule("Nombre de réponses dans chaque colonne", { gras: true, align: "right" })].concat(sa.colonnes.map((n) => cellule(String(n), { align: "center", gras: true }))) }]) });
         }
       }
-      if (s.id === "bhk") blocs.push.apply(blocs, blocGraphique(g, "bhk-criteres"));
-      if (s.id === "complementaires") blocs.push.apply(blocs, blocGraphique(g, "manos").concat(blocGraphique(g, "manip"), blocGraphique(g, "dcdq")));
+      if (s.id === "complementaires") blocs.push.apply(blocs, blocGraphique(g, "manos"));
+      annexes.filter((x) => x.section === s.id).forEach((x) => blocs.push({ type: "p", petit: true, runs: [{ t: "Figure en annexe " + x.numero + " (document joint) : " + x.titre + ".", i: true }] }));
       blocs.push.apply(blocs, blocsPhotos(d, s.id));
       if (s.id === "bhk" && d.photoCopie) blocs.push({ type: "photo", donnees: d.photoCopie, l: nombre(d.photoL), h: nombre(d.photoH), alt: "Copie du BHK", largeurCm: 15 });
       if (s.id === "mcro") blocs.push.apply(blocs, blocsMcro(d).concat(blocGraphique(g, "mcro")));
@@ -2274,6 +2273,26 @@
     if (sig && (sig.nom || sig.titre)) blocs.push({ type: "signature", texte: [sig.nom, sig.titre].filter(Boolean).join(", ") });
 
     return Object.assign({ titre: "Bilan en ergothérapie" + (nomComplet ? " – " + nomComplet : ""), blocs: blocs }, papier(reg));
+  }
+
+  // Annexes du compte rendu : une figure par page, dans un document à part.
+  function modeleAnnexes(dossier, reglages, textes) {
+    const d = normaliserDossier(dossier);
+    const reg = normaliserReglages(reglages);
+    const gen = rediger(d, reg);
+    const g = donneesGraphiques(d, reg);
+    const annexes = listeAnnexes(g, (id) => (textes && typeof textes[id] === "string" ? textes[id] : gen[id]));
+    const nomComplet = [texte(d.nom).trim().toUpperCase(), texte(d.prenom).trim()].filter(Boolean).join(" ");
+    const blocs = [{ type: "titre", texte: "Annexes du compte rendu de bilan en ergothérapie" }];
+    const infos = [nomComplet, dateCourte(d.passation) ? "bilan du " + dateCourte(d.passation) : ""].filter(Boolean).join(", ");
+    if (infos) blocs.push({ type: "p", runs: [{ t: infos, b: true }] });
+    annexes.forEach((x, i) => {
+      if (i) blocs.push({ type: "saut" });
+      blocs.push({ type: "h", niveau: 2, texte: "Annexe " + x.numero + " : " + x.titre });
+      blocs.push.apply(blocs, blocGraphique(g, x.id));
+    });
+    if (!annexes.length) blocs.push({ type: "p", runs: [{ t: "Aucune figure à mettre en annexe pour ce bilan." }] });
+    return Object.assign({ titre: "Annexes du bilan en ergothérapie" + (nomComplet ? " – " + nomComplet : ""), blocs: blocs, annexes: annexes }, papier(reg));
   }
 
   // Bilan synthétique : l'essentiel en une ou deux pages, avec le diagnostic ergothérapique.
@@ -2431,13 +2450,13 @@
 
   return {
     SCORE_MAX, NB_LIGNES, SCORE_TOTAL_MAX, CLASSES, AGES, DOMAINES, CRITERES, BAREME_TAILLE, REMARQUES, MODES_COPIE,
-    PRISES, GRILLE, TYPES_SCORE, TESTS, BILANS_COURANTS, AMENAGEMENTS, PRECONISATIONS, CATEGORIES_PRECO, OCCUPATIONS, DISPOSITIFS, SECTIONS, APPRECIATIONS,
+    PRISES, GRILLE, TYPES_SCORE, TESTS, AMENAGEMENTS, PRECONISATIONS, CATEGORIES_PRECO, OCCUPATIONS, DISPOSITIFS, SECTIONS, APPRECIATIONS,
     proposerPreconisations, ecritureCommencee, CLASSES_ADO, TOUTES_CLASSES, CRITERES_ADO, DOMAINES_ADO, versionBHK, MANIPULATIONS, COTATION_MANIP, ECHELLE_AUTO, NB_QUESTIONS_AUTO, DOMAINES_AUTO, QUESTIONS_AUTO, NOM_AUTO, syntheseAuto, syntheseAutoTexte, syntheseAutoCourte,
     nombre, maj, min, age, formaterAge, formaterDS, formaterNombre, dateCourte, dateLongue, aujourdhui, quantileNormal,
     normesVides, normaliserNormes, reglagesParDefaut, normaliserReglages, praticienVide,
     dossierVide, normaliserDossier, pointsTaille, niveau, dsLigne, zonesLegende,
     calculerBHK, calculerTests, rediger, titreSection, texteVersBlocs, modeleDocument,
-    SECTIONS_ECOLE, modeleSyntheseEcole, modeleBilanSynthese, CHAMPS_DIAG, propositionsDiagnostic, occupationsRetenues, sourcesDiagnostic, mesures, instantane, evolution, TENDANCES, normesPresentes, ageMois,
+    SECTIONS_ECOLE, modeleSyntheseEcole, modeleBilanSynthese, modeleAnnexes, CHAMPS_DIAG, propositionsDiagnostic, occupationsRetenues, sourcesDiagnostic, mesures, instantane, evolution, TENDANCES, normesPresentes, ageMois,
     donneesGraphiques, TITRES_GRAPHIQUES, LARGEURS_GRAPHIQUES, accords, indicateurs, papier, cellule,
     PHOTOS_MAX, normaliserPhotos, blocsPhotos,
     classeManos, calculManos, calculAjuri, calculLespargot, Lespargot, Dtvp3, Nepsy,

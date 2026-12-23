@@ -65,6 +65,8 @@
         const out = { id: e.id, nom: texte(e.nom, 80) || e.id, le: texte(e.le, 80), installation: texte(e.installation, 700), consigne: texte(e.consigne, 700), note: texte(e.note, 400), m: m, r: r, nm: nm, nr: nr };
         const nt = norme(e.nt);
         if (nt) out.nt = nt;
+        const tmax = nombre(e.tmax); // durée limite de l'épreuve, en secondes : le chronomètre s'arrête seul
+        if (nt && tmax !== null && tmax > 0) out.tmax = tmax;
         return out;
       }).filter(Boolean);
       if (!epreuves.length) return;
