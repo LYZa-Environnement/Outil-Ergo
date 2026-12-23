@@ -941,12 +941,29 @@
 
   // OT'Hope : l'ergothérapeute choisit les cartes, l'enfant les classe à l'écran ; la grille reçoit aussi un report du plateau.
   function htmlOthopeLibre() {
-    return `${dossier.othope.items.map((x, i) => `<div class="ligne-othope">
-        <input type="text" data-chemin="othope.items.${i}.activite" placeholder="Activité ${i + 1}" aria-label="Activité ${i + 1}">
+    const ligne = (x, i, cat) => `<div class="ligne-othope">
+        <input type="text" data-chemin="othope.items.${i}.activite" list="${cat ? "othope-liste-" + cat : "othope-activites"}" placeholder="Activité" aria-label="Activité">
         ${pastilles("oh-" + i, "othope.items." + i + ".niveau", O.NIVEAUX_OTHOPE.map((n) => [n.id, n.label]))}
         <label class="case case-objectif"><input type="checkbox" data-chemin="othope.items.${i}.objectif"><span>Objectif</span></label>
-      </div>`).join("")}
-      ${dossier.othope.items.length < O.MAX_OTHOPE ? `<button type="button" class="bouton bouton-second" data-action="othope-lignes">Ajouter des lignes</button>` : ""}`;
+        ${cat ? "" : `<label class="champ champ-court"><span>Catégorie</span>${liste("othope.items." + i + ".cat", O.CATEGORIES_OTHOPE.map((c) => [c.id, c.nom]), "À choisir")}</label>`}
+      </div>`;
+    const de = (cat) => dossier.othope.items.map((x, i) => [x, i]).filter((y) => (y[0].cat || "") === cat);
+    const icones = { avq: "🏠", scolaire: "🏫", loisirs: "⚽" };
+    return O.CATEGORIES_OTHOPE.map((c) => {
+      const l = de(c.id);
+      return `<section class="othope-categorie"><h5>${icones[c.id] || ""} ${esc(c.nom)}</h5>
+        <datalist id="othope-liste-${c.id}">${O.CARTES_OTHOPE.filter((x) => x.famille === c.id).map((x) => `<option value="${esc(B.maj(x.rapport))}"></option>`).join("")}</datalist>
+        ${l.map((y) => ligne(y[0], y[1], c.id)).join("")}
+        ${l.length < O.MAX_LIGNES_OTHOPE ? `<button type="button" class="bouton-lien" data-action="othope-lignes" data-cat="${c.id}">+ Ajouter une activité</button>` : ""}</section>`;
+    }).join("") + (de("").length ? `<section class="othope-categorie"><h5>À classer</h5>${de("").map((y) => ligne(y[0], y[1], "")).join("")}</section>` : "");
+  }
+  // Reconstruit la saisie libre quand les lignes ou leurs catégories ont changé.
+  function majOthopeLibre() {
+    const z = $("#othope-libre"), cle = dossier.othope.items.map((x) => x.cat || "-").join();
+    if (!z || z.dataset.cle === cle) return false;
+    z.innerHTML = htmlOthopeLibre();
+    z.dataset.cle = cle;
+    return true;
   }
 
   function sousFamillesOthopeAvecPerso() {
@@ -1025,7 +1042,7 @@
       <div id="othope-priorites"></div>
       </div>
       <div id="othope-commun" hidden>
-      <details class="cartes-proposees"><summary>Autres activités (saisie libre)</summary><div id="othope-libre">${htmlOthopeLibre()}</div></details>
+      <details class="cartes-proposees"><summary>Autres activités : vie quotidienne, école, loisirs</summary><div id="othope-libre"></div></details>
       ${champZone("Observations", "othope.notes")}
       </div>`;
   }
@@ -2307,6 +2324,7 @@
     const t = dossier.othope;
     const zone = $("#othope-grille");
     if (!zone) return;
+    if (majOthopeLibre()) remplirFormulaire(); // catégorie choisie pour une activité à classer
     const mode = O.modeOthope(t);
     $$('[data-chemin="othope.mode"]').forEach((el) => { el.checked = el.value === mode; });
     $("#othope-physique").hidden = mode !== "physique";
@@ -3343,7 +3361,7 @@
     });
     $$("[data-grille]").forEach((el) => { el.checked = dossier.grille[el.dataset.grille] === el.value; });
     $$("[data-grille-note]").forEach((el) => { el.value = dossier.grilleNotes[el.dataset.grilleNote] || ""; });
-    if ($$('[data-chemin^="othope.items."][type="text"]').length !== dossier.othope.items.length) $("#othope-libre").innerHTML = htmlOthopeLibre();
+    majOthopeLibre();
     remplirCasesCartes();
     if ($("#grille-avq")) $("#grille-avq").innerHTML = htmlGrilleAvq();
     $$("[data-chemin]").forEach((el) => {
@@ -5544,9 +5562,8 @@
         return;
       }
       case "othope-lignes": {
-        const n = Math.min(O.MAX_OTHOPE - dossier.othope.items.length, 4);
-        for (let i = 0; i < n; i++) dossier.othope.items.push({ activite: "", niveau: "", objectif: "" });
-        const premier = dossier.othope.items.length - n;
+        const premier = dossier.othope.items.length;
+        dossier.othope.items.push({ activite: "", niveau: "", objectif: "", cat: el.dataset.cat });
         remplirFormulaire();
         const champ = $(`[data-chemin="othope.items.${premier}.activite"]`);
         if (champ) deplierVers(champ).focus();

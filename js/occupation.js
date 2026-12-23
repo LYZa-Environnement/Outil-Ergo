@@ -361,8 +361,6 @@
     { id: "pas-bien", label: "Pas très bien", texte: "pas très bien" },
     { id: "non", label: "Non", texte: "ne sait pas faire" },
   ];
-  const NB_OTHOPE = 8;
-  const MAX_OTHOPE = 30;
   const MAX_OBJECTIFS_OTHOPE = 5;
   const CONSEIL_OTHOPE = 50; // le guide conseille de proposer 50 cartes au plus à la fois
 
@@ -635,6 +633,20 @@
   }
   function butOthope(id) { const b = BUTS_OTHOPE.find((x) => x[0] === id); return b ? b[2] : ""; }
 
+  // Autres activités (saisie libre), rangées dans les trois catégories du kit.
+  const CATEGORIES_OTHOPE = FAMILLES_OTHOPE.map((f) => ({ id: f.id, nom: f.nom }));
+  const LIGNES_OTHOPE = 3, MAX_LIGNES_OTHOPE = 12; // par catégorie
+  // Catégorie d'une activité déjà saisie, si elle correspond à une carte du kit ; sinon à choisir par l'ergothérapeute.
+  function categorieOthope(activite) {
+    const k = min(sansPoint(activite)).toLowerCase(), c = CARTES_OTHOPE.find((x) => x.rapport.toLowerCase() === k || x.enfant.toLowerCase() === k);
+    return c ? c.famille : "";
+  }
+  // Complète la liste pour garder au moins trois lignes par catégorie.
+  function lignesOthope(items) {
+    CATEGORIES_OTHOPE.forEach((c) => { for (let n = items.filter((x) => x.cat === c.id).length; n < LIGNES_OTHOPE; n++) items.push({ activite: "", niveau: "", objectif: "", cat: c.id }); });
+    return items;
+  }
+
   function itemsOthope(t) {
     const ecran = (modeOthope(t) === "physique" ? [] : t.resultats || []).filter((x) => x.pile !== RETIREE_OTHOPE.id).map((x) => ({
       activite: maj(x.rapport || min(x.enfant)), niveau: x.pile, objectif: (t.choix || []).indexOf(x.id) >= 0 ? "oui" : "", souhait: x.souhait ? "oui" : "",
@@ -653,7 +665,7 @@
       avq: {},
       avqParents: avqParentsVide(),
       mcro: { fait: "", date: "", date2: "", repondant: "", problemes: Array.from({ length: NB_MCRO }, problemeVide), notes: "" },
-      othope: { fait: "", mode: "", priorites: Array.from({ length: MAX_OBJECTIFS_OTHOPE }, () => ({ activite: "", but: "" })), date: "", selection: [], resultats: [], choix: [], items: Array.from({ length: NB_OTHOPE }, () => ({ activite: "", niveau: "", objectif: "" })), notes: "" },
+      othope: { fait: "", mode: "", priorites: Array.from({ length: MAX_OBJECTIFS_OTHOPE }, () => ({ activite: "", but: "" })), date: "", selection: [], resultats: [], choix: [], items: lignesOthope([]), notes: "" },
       dcdq: { fait: "", repondant: "", reponses: {}, notes: "" },
       cartes: { activites: triVide() },
     };
@@ -696,11 +708,12 @@
       o.othope.choix = Array.from(new Set(t.choix.map(texte))).filter((id) => ok.indexOf(id) >= 0).slice(0, MAX_OBJECTIFS_OTHOPE);
     }
     if (Array.isArray(t.items)) {
-      const n = Math.max(NB_OTHOPE, Math.min(MAX_OTHOPE, t.items.length));
-      o.othope.items = Array.from({ length: n }, (_, i) => {
-        const x = t.items[i] || {};
-        return { activite: texte(x.activite), niveau: NIVEAUX_OTHOPE.some((v) => v.id === x.niveau) ? x.niveau : "", objectif: oui(x.objectif) };
-      });
+      o.othope.items = t.items.slice(0, 60).map((x) => {
+        const y = x || {}, activite = texte(y.activite);
+        const cat = CATEGORIES_OTHOPE.some((c) => c.id === y.cat) ? y.cat : activite.trim() ? categorieOthope(activite) : "";
+        return { activite: activite, niveau: NIVEAUX_OTHOPE.some((v) => v.id === y.niveau) ? y.niveau : "", objectif: oui(y.objectif), cat: cat };
+      }).filter((x) => x.activite.trim() || x.cat);
+      lignesOthope(o.othope.items);
     }
     const q = src.dcdq || {};
     o.dcdq.fait = oui(q.fait);
@@ -801,7 +814,7 @@
     const nEcran = res.length;
     const retirees = res.filter((x) => x.pile === RETIREE_OTHOPE.id).length;
     let intro = "OT'Hope (outil d'autodétermination des objectifs) : ";
-    if (physique) intro += "passation avec les cartes et le plateau. " + maj(a.sujetMin) + " a choisi les activités importantes à ses yeux, dans l'ordre de ses priorités.";
+    if (physique) intro += "passation avec les cartes et le plateau." + (prio.length ? " " + maj(a.sujetMin) + " a choisi les activités importantes à ses yeux, dans l'ordre de ses priorités." : "");
     else intro += a.sujetMin + " a classé " + (nEcran ? nEcran + " carte" + (nEcran > 1 ? "s" : "") + " d'activités" + (t.date ? " le " + dateCourte(t.date) : "") : "les cartes d'activités") +
       " selon son niveau de réussite, sur ses propres critères, puis choisi ses priorités.";
     const l = [intro];
@@ -811,11 +824,17 @@
       prio.forEach((p) => l.push("– Priorité " + p.rang + " : " + min(p.activite) + (p.but ? " (" + butOthope(p.but) + ")" : "") + "."));
     }
     if (retirees) l.push("Cartes retirées car sans importance pour " + a.sujetMin + " : " + retirees + ".");
-    if (prio.length && items.some((x) => x.niveau)) l.push("Niveau de réussite selon " + a.sujetMin + " :");
-    NIVEAUX_OTHOPE.forEach((nv) => {
-      const xs = items.filter((x) => x.niveau === nv.id).map((x) => min(sansPoint(x.activite)));
-      if (xs.length) l.push("– " + maj(nv.texte) + " : " + joindre(xs) + ".");
-    });
+    if (physique) {
+      const groupes = CATEGORIES_OTHOPE.concat([{ id: "", nom: "Autres" }]).map((c) => [c.nom, items.filter((x) => (x.cat || "") === c.id)]).filter((g) => g[1].length);
+      if (groupes.length) l.push((prio.length ? "Autres activités abordées" : "Activités abordées") + ", par catégorie :");
+      groupes.forEach((g) => l.push("– " + g[0] + " : " + joindre(g[1].map((x) => { const nv = NIVEAUX_OTHOPE.find((v) => v.id === x.niveau); return min(sansPoint(x.activite)) + (nv ? " (" + nv.texte + ")" : ""); })) + "."));
+    } else {
+      if (prio.length && items.some((x) => x.niveau)) l.push("Niveau de réussite selon " + a.sujetMin + " :");
+      NIVEAUX_OTHOPE.forEach((nv) => {
+        const xs = items.filter((x) => x.niveau === nv.id).map((x) => min(sansPoint(x.activite)));
+        if (xs.length) l.push("– " + maj(nv.texte) + " : " + joindre(xs) + ".");
+      });
+    }
     const souh = items.filter((x) => x.souhait === "oui" && x.objectif !== "oui").map((x) => min(sansPoint(x.activite)));
     if (souh.length) l.push("Autres activités que " + a.sujetMin + " aimerait réussir : " + joindre(souh) + ".");
     if (t.notes.trim()) l.push(point(maj(t.notes.trim())));
@@ -931,7 +950,7 @@
   return {
     NIVEAUX_AVQ, DOMAINES_AVQ, ITEMS_AVQ, AIDE_AVQ,
     NIVEAUX_MAISON, ITEMS_MAISON, niveauMaison, aidesMaison, FREQ_AVQP, DOMAINES_AVQP, LIBELLES_AVQP, MAX_AVQP, SENS_AVQP, sensAvqp, libellesAvqp, nbQuestionsAvqp, avqParentsVide, normaliserAvqParents, depuisChampsAvqParents,
-    specAvqParents, classeAvqp, analyseAvqParents, syntheseAvqParents, redigerAvqParents, NB_MCRO, SEUIL_MCRO, NIVEAUX_OTHOPE, NB_OTHOPE, MAX_OTHOPE, NB_DCDQ, ITEMS_DCDQ, FACTEURS_DCDQ, SEUIL_DCDQ, SEUILS_DCDQ, AGE_DCDQ, REF_DCDQ,
+    specAvqParents, classeAvqp, analyseAvqParents, syntheseAvqParents, redigerAvqParents, NB_MCRO, SEUIL_MCRO, NIVEAUX_OTHOPE, CATEGORIES_OTHOPE, MAX_LIGNES_OTHOPE, NB_DCDQ, ITEMS_DCDQ, FACTEURS_DCDQ, SEUIL_DCDQ, SEUILS_DCDQ, AGE_DCDQ, REF_DCDQ,
     JEUX, MAX_CARTES_PERSO, FAMILLES_OTHOPE, SOUS_FAMILLES_OTHOPE, CARTES_OTHOPE, PILES_OTHOPE, RETIREE_OTHOPE, JEU_OTHOPE,
     MAX_OBJECTIFS_OTHOPE, CONSEIL_OTHOPE, cartesOthope, sousFamilleOthope, itemsOthope, MODES_OTHOPE, BUTS_OTHOPE, modeOthope, prioritesOthope, butOthope, pilesDe, cartesDuJeu, normaliserCartesPerso, problemeVide,
     vide, normaliser, calculMcro, calculDcdq, libelleDcdq, phraseAvq, occupationsAvq, redigerMcro, redigerOthope, redigerDcdq, redigerCartes, constats, commence,

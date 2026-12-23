@@ -1611,3 +1611,5 @@ h4.sous-groupe.repliable.replie + .sous-corps { display: none; }
   .othope-priorites .choix { grid-column: 3; grid-row: 1; }
   .othope-monter { grid-column: 4; }
 }
+.othope-categorie { margin: 0 0 1rem; padding: 10px 12px; border: 1.5px solid var(--seyes-fin); border-radius: var(--rayon); }
+.othope-categorie h5 { margin: 0 0 .2rem; font-family: var(--police-titre); font-size: 1rem; font-weight: 600; }

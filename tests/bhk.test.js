@@ -349,7 +349,7 @@ test("OT'Hope et tri de cartes : résultats, objectifs et raisons", () => {
     },
   });
   const t = B.rediger(d, reglagesTest());
-  assert.match(t.othope, /– Ne sait pas faire : faire du vélo\./);
+  assert.match(t.othope, /– Loisirs : faire du vélo \(ne sait pas faire\)\./);
   assert.match(t.othope, /Priorités de Léa, dans l'ordre :\n– Priorité 1 : faire du vélo \(arriver à le faire\)\./);
   assert.match(t.cartesActivites, /a classé 2 cartes/);
   assert.match(t.cartesActivites, /– Difficile : faire ses lacets\./);
@@ -375,6 +375,11 @@ test("OT'Hope en physique : cinq priorités dans l'ordre, compte rendu, objectif
   assert.match(m, /Priorités choisies par l'enfant/);
   assert.match(m, /Nager \(priorité 5 de Léa : progresser\)/);
   assert.match(m, /reprendre ses priorités dans l'ordre \(1\. faire ses lacets ; 2\. faire du vélo/);
+  // Autres activités : trois catégories, anciennes saisies classées d'après les cartes du kit.
+  const n = B.normaliserDossier({ prenom: "Léa", othope: { fait: "oui", mode: "physique", items: [{ activite: "Tricoter", cat: "loisirs", niveau: "aide" }, { activite: "Faire ses lacets" }, { activite: "Ranger le garage" }, { activite: "" }] } });
+  assert.deepEqual(n.othope.items.filter((x) => x.activite).map((x) => x.cat), ["loisirs", "avq", ""]);
+  ["avq", "scolaire", "loisirs"].forEach((c) => assert.equal(n.othope.items.filter((x) => x.cat === c).length, 3));
+  assert.match(B.rediger(n, reglagesTest()).othope, /par catégorie :\n– Activités de vie quotidienne : faire ses lacets\.\n– Loisirs : tricoter \(avec aide\)\.\n– Autres : ranger le garage\./);
   // Anciens dossiers : mode déduit ; les cartes classées ne sont pas reprises en mode physique.
   assert.equal(O.modeOthope({ resultats: [{ id: "x" }] }), "ecran");
   assert.equal(O.modeOthope({ items: [{ activite: "Nager" }] }), "physique");
