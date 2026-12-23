@@ -906,7 +906,7 @@
     // Priorités choisies par l'enfant (OT'Hope) : premiers objectifs du suivi, dans son ordre.
     if (o.othope.fait === "oui") {
       const prio = prioritesOthope(o.othope);
-      prio.forEach((p) => c.objectifs.push(p.activite + " (priorité " + p.rang + " de " + a.sujetMin + (p.but ? " : " + butOthope(p.but) : "") + ")"));
+      prio.forEach((p) => c.objectifs.push(p.activite + " (priorité " + p.rang + " de " + a.sujetMin + (p.but ? ", " + butOthope(p.but) : "") + ")"));
       if (prio.length) c.occupations.push("activités que " + a.sujetMin + " veut améliorer ou réussir en priorité (OT'Hope) : " + joindre(prio.map((p) => min(p.activite))));
     }
 

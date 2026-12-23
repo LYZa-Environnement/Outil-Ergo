@@ -1504,10 +1504,6 @@
     if (Object.keys(occ).length && rien(d.ecoleAmenagements)) ajout("envObstacles", "pas d'aménagement en place à l'école pour l'instant", "anamnèse : aménagements");
     if (!rien(d.ecoleHumain)) ajout("envFacilitateurs", sansPoint(minS(d.ecoleHumain.trim())), "anamnèse : environnement humain à l'école");
 
-    // Contexte : suivis et parcours scolaire
-    if (!rien(d.envSuivis)) ajout("conclusionContexte", "Suivis en cours : " + sansPoint(minS(d.envSuivis.trim())) + ".", "anamnèse : accompagnements et suivis");
-    if (!rien(d.envParcours)) ajout("conclusionContexte", "Parcours scolaire : " + sansPoint(minS(d.envParcours.trim())) + ".", "anamnèse : parcours scolaire");
-
     const sep = { conclusionContexte: " ", conclusionPoints: "\n" };
     const out = { occupations: OCCUPATIONS.filter((o) => occ[o.id]).map((o) => ({ id: o.id, texte: o.texte, sources: occ[o.id] })), champs: {} };
     CHAMPS_DIAG.forEach((k) => {
@@ -1522,6 +1518,102 @@
     const p = props || propositionsDiagnostic(d);
     return OCCUPATIONS.filter((o) => d.occRefusees.indexOf(o.id) < 0 && (d.occDifficultes.indexOf(o.id) >= 0 || p.occupations.some((x) => x.id === o.id)));
   }
+  /* ---------- Rédaction du diagnostic : présentation et synthèse ---------- */
+
+  const MAX_SYNTHESE = 950; // caractères : une dizaine de lignes dans le Word
+  function sansPrecisions(t) { let x = t, y; do { y = x; x = x.replace(/ ?\([^()]*\)/g, ""); } while (x !== y); return x.trim(); }
+  // « des difficultés de X, des difficultés de Y » : « des difficultés de X et de Y ».
+  function regrouper(l) {
+    const d = l.filter((x) => /^des difficultés /.test(x)).reduce((t, x) => t.concat(x.slice(16).split(/ et (?=visuo)/)), []);
+    if (l.filter((x) => /^des difficultés /.test(x)).length < 2) return l;
+    const groupe = "des difficultés " + joindre(d);
+    return l.map((x) => (/^des difficultés /.test(x) ? groupe : x)).filter((x, i, t) => t.indexOf(x) === i);
+  }
+  // « Léa, 8 ans et 7 mois, est orientée en ergothérapie par … pour … »
+  function presentationDiagnostic(d, r, a) {
+    const ag = r.age ? formaterAge(r.age) : "[âge à compléter]";
+    const par = d.orientation.trim() ? " par " + d.orientation.trim().replace(/^par /i, "").replace(/[.\s]+$/, "") : "";
+    const debut = a.sujet + ", " + ag + ", est orienté" + a.e + " en ergothérapie" + par;
+    const m = d.motif.trim().replace(/\s+/g, " ").replace(/[.\s]+$/, "");
+    const diag = Accueil.phraseDiagnostic(d);
+    // Contexte écrit par l'ergothérapeute (l'ancienne proposition automatique n'est plus reprise).
+    const contexte = d.conclusionContexte.trim() && d.diagAuto.conclusionContexte !== "auto" ? point(maj(d.conclusionContexte.trim())) : "";
+    const suite = [diag, contexte].filter(Boolean).map((x) => " " + x).join("");
+    if (!m) return debut + " pour [motif d'orientation à compléter]." + suite;
+    const court = m.replace(/^(?:demande de |demande d['’])?(?:bilan|évaluation)(?: en ergothérapie| ergothérapique| d['’]ergothérapie)?(?: demandée?)?,? *(?:pour |suite à |dans le cadre d['’]|dans le cadre de |: *)/i, (x) => (/suite à/i.test(x) ? "suite à " : /cadre/i.test(x) ? x.slice(x.toLowerCase().indexOf("dans le cadre")) : ""));
+    const phrase = new RegExp("^(?:il|elle|on|je|les? |la |l['’]|ses |sa |son )", "i").test(court) || (d.prenom.trim() && court.indexOf(d.prenom.trim()) === 0) || /[.!?] /.test(court);
+    if (phrase) return debut + ". Le motif de cette orientation est le suivant : " + court + "." + suite;
+    const mot = min(court).replace(/^pour /, ""), des = /^(?:difficultés|troubles|douleurs|problèmes|maladresses)\b/.test(mot) ? "des " : /^(?:suspicion|lenteur|maladresse|gêne|fatigabilité|dysgraphie)\b/.test(mot) ? "une " : "";
+    return debut + (/^(?:suite à|dans le cadre)/.test(mot) ? " " : " pour ") + des + mot + "." + suite;
+  }
+
+  // Synthèse des constats en un paragraphe, sans score ni nom de test (ils sont dans le tableau récapitulatif, juste avant).
+  // Les phrases automatiques les moins utiles sont retirées si le texte dépasse la limite ; jamais ce que l'ergothérapeute a écrit.
+  function syntheseConstats(d, r, tests, ind, evo, a) {
+    const ph = [], fr = (t) => sansPrecisions(min(t.trim())).replace(/[.;\s]+$/, "");
+    const ajout = (garde, t) => { if (t) ph.push({ garde: garde, t: maj(t.trim()) }); };
+    const auto = (k) => d.diagAuto[k] === "auto";
+    const faible = (n) => n === "patho" || n === "inferieur";
+    const NIV = { patho: "très inférieure à la moyenne", inferieur: "inférieure à la moyenne", moyenne: "dans la moyenne", superieur: "supérieure à la moyenne" };
+
+    // Écriture
+    const tv = tests.filter((t) => t.fait && t.section === "vitesse").reduce((l, t) => l.concat(t.lignes.filter((x) => faible(x.niveau))), []);
+    const lentes = tv.map((x) => min(x.epreuve)).filter((x, i, l) => l.indexOf(x) === i);
+    const nv = r.niveauV || (tv.some((x) => x.niveau === "patho") ? "patho" : tv.length ? "inferieur" : null);
+    const eva = nombre(d.douleurEva);
+    let e = "";
+    if (r.niveauQ && nv === r.niveauQ && nv !== "patho") e = "la qualité et la vitesse de l'écriture sont " + NIV[nv].replace("inférieure", "inférieures").replace("supérieure", "supérieures");
+    else if (r.niveauQ && nv) e = "la qualité de l'écriture est " + NIV[r.niveauQ] + (r.niveauQ === "patho" ? ", en faveur d'une dysgraphie," : "") + (faible(r.niveauQ) === faible(nv) ? " et " : " mais ") + "la vitesse est " + NIV[nv];
+    else if (r.niveauQ) e = "la qualité de l'écriture est " + NIV[r.niveauQ] + (r.niveauQ === "patho" ? ", en faveur d'une dysgraphie" : "");
+    else if (nv) e = "la vitesse d'écriture est " + NIV[nv];
+    if (e && r.niveauV && !faible(r.niveauV) && lentes.length) e += " en copie de texte, avec une lenteur dans d'autres situations (" + joindre(lentes.slice(0, 3)) + ")";
+    if (eva !== null && eva > 0) e += (e ? ", et " : "") + "l'écriture s'accompagne de douleurs";
+    ajout(9, e);
+
+    // Autres constats : observation, épreuves complémentaires, questionnaires
+    const s = Senso.constats(d.senso);
+    const autres = ind.constats.filter((x) => s.constats.indexOf(x) < 0 && !/^une (?:qualité|vitesse|lenteur) d'écriture|^des douleurs/.test(x)).map((x) => fr(x).replace(/ au DCDQ-FE.*$/, "")).filter((x, i, l) => l.indexOf(x) === i);
+    const tdc = autres.filter((x) => /indication d'un risque/.test(x)), obs = autres.filter((x) => tdc.indexOf(x) < 0);
+    if (obs.length) ajout(8, "l'observation et les épreuves réalisées mettent en évidence " + joindre(regrouper(obs.filter((x, i, l) => !/^une frappe au clavier/.test(x) || l.findIndex((y) => /^une frappe au clavier/.test(y)) === i))));
+    if (tdc.length) ajout(6, "le questionnaire rempli par les parents donne " + tdc[0] + ", qui reste à confirmer par un médecin");
+    if (s.facteurs.length) ajout(8, "sur le plan sensoriel, on relève " + joindre(s.facteurs.map(fr)));
+
+    // Constats ajoutés ou proposés dans les champs du diagnostic
+    const lignes = lignesDe(d.conclusionPoints), estPhrase = (x) => (d.prenom.trim() && x.indexOf(d.prenom.trim()) === 0) || /^(?:il|elle|l['’]enfant) /i.test(x);
+    lignes.filter(estPhrase).forEach((x) => ajout(auto("conclusionPoints") ? 5 : 10, x.replace(/[.\s]+$/, "")));
+    const courts = lignes.filter((x) => !estPhrase(x));
+    if (courts.length) ajout(auto("conclusionPoints") ? 5 : 10, "on relève aussi : " + joindre(courts.map((x) => min(x).replace(/[.\s]+$/, ""))));
+
+    // Quotidien et environnement
+    const aides = Occup.aidesMaison(d);
+    if (aides.length) ajout(5, "à la maison, " + a.sujetMin + " a besoin d'aide pour " + joindre(aides.map((x) => x.le)));
+    if (d.diagImpact.trim()) ajout(auto("diagImpact") ? 6 : 10, "au quotidien, le retentissement est le suivant : " + min(d.diagImpact.trim()).replace(/[.\s]+$/, "").replace(/peu réussies : /, "peu réussies, notamment "));
+    const am = d.ecoleAmenagements.trim();
+    if (am && !/^(?:aucune?|non|ras|rien|pas d)/i.test(am)) ajout(4, "des aménagements sont déjà en place à l'école : " + min(am).replace(/[.\s]+$/, ""));
+    const obst = min(d.envObstacles.trim()).replace(/[.\s]+$/, ""), fac = min(d.envFacilitateurs.trim()).replace(/[.\s]+$/, "");
+    if (obst) ajout(auto("envObstacles") ? 4 : 10, "dans l'environnement, les obstacles relevés sont : " + obst);
+    if (fac) ajout(auto("envFacilitateurs") ? 3 : 10, (obst ? "les facilitateurs sont : " : "dans l'environnement, les facilitateurs sont : ") + fac);
+
+    // Priorités, appuis, évolution
+    const prio = d.othope.fait === "oui" ? Occup.prioritesOthope(d.othope).map((p) => min(p.activite)) : [];
+    const mc = d.mcro.fait === "oui" ? Occup.calculMcro(d.mcro).problemes.map((p) => min(p.activite)) : [];
+    if (prio.length) ajout(5, a.sujetMin + " souhaite progresser en priorité sur les activités suivantes : " + joindre(prio.slice(0, 5)));
+    else if (mc.length) ajout(5, "les activités prioritaires pour " + a.sujetMin + " et sa famille sont : " + joindre(mc));
+    const forces = [d.conclusionForces.trim() ? min(d.conclusionForces.trim()).replace(/[.\s]+$/, "") : "", d.reperage === "bon" ? "une bonne prise d'informations visuelles en copie" : ""].filter(Boolean);
+    if (forces.length) ajout(d.conclusionForces.trim() && !auto("conclusionForces") ? 10 : 3, "les points d'appui relevés sont : " + joindre(forces));
+    if (evo) ajout(7, "depuis le bilan du " + dateCourte(evo.passation) + ", l'évolution est la suivante : " + evo.tendances.map((x) => joindre(x[1].map(sansPrecisions).filter((y, i, l) => l.indexOf(y) === i)) + " " + min(TENDANCES[x[0]])).join(", "));
+
+    if (!ph.length) return "[Synthèse des constats à compléter une fois les bilans saisis.]";
+    const texteDe = () => ph.map((x) => point(x.t)).join(" ");
+    while (Sigles.developper(texteDe()).length > MAX_SYNTHESE) {
+      let k = -1;
+      ph.forEach((x, i) => { if (x.garde < 8 && (k < 0 || x.garde <= ph[k].garde)) k = i; });
+      if (k < 0) break;
+      ph.splice(k, 1);
+    }
+    return texteDe();
+  }
+
   // Bilans et questionnaires sur lesquels s'appuie le diagnostic.
   function sourcesDiagnostic(d, reg) {
     const r = calculerBHK(d, reg), l = [];
@@ -1990,50 +2082,21 @@
 
     const ind = indicateurs(d, reg);
 
-    // Diagnostic ergothérapique
+    // Diagnostic ergothérapique : présentation, synthèse rédigée (dix lignes au plus), puis conclusion.
+    const occ = occupationsRetenues(d, propositionsDiagnostic(d, reg)).map((o) => o.texte);
+    let enonce = "";
+    if (ind.facteurs.length || occ.length) {
+      enonce = a.sujet + " présente des difficultés " + (occ.length ? "dans " + joindre(occ) : "[occupations à préciser]") + (ind.facteurs.length ? ", en lien avec " + joindre(ind.facteurs) : "") + ".";
+    }
     {
-      const l = [];
-      const ag = r.age ? formaterAge(r.age) : "";
-      let p = a.sujet + " est " + a.un + " enfant" + (ag ? " de " + ag : "") + (TOUTES_CLASSES.indexOf(d.groupe) >= 0 ? ", scolarisé" + a.e + " en " + d.groupe : "") + ".";
-      const diagnostic = Accueil.phraseDiagnostic(d);
-      if (diagnostic) p += " " + diagnostic;
-      if (d.conclusionContexte.trim()) p += " " + point(maj(d.conclusionContexte.trim()));
-      l.push(p, "", "Synthèse des constats :");
-      const liste = (titre, items) => {
-        l.push(titre);
-        items.forEach((x, i) => l.push("– " + x + (i === items.length - 1 ? "." : " ;")));
-      };
-      const pers = ind.constats.concat(lignesDe(d.conclusionPoints).map((x) => (d.prenom.trim() && x.indexOf(d.prenom.trim()) === 0 ? x : min(x)).replace(/\.$/, "")));
-      liste("Sur le plan de la personne :", pers.length ? pers : ["[constats à compléter]"]);
-      const env = [];
-      if (d.ecoleAmenagements.trim()) env.push("aménagements en place : " + min(d.ecoleAmenagements.trim()).replace(/\.$/, ""));
-      if (d.envObstacles.trim()) env.push("obstacles : " + min(d.envObstacles.trim()).replace(/\.$/, ""));
-      if (d.envFacilitateurs.trim()) env.push("facilitateurs : " + min(d.envFacilitateurs.trim()).replace(/\.$/, ""));
-      if (env.length) liste("Sur le plan de l'environnement :", env);
-      const occ = occupationsRetenues(d, propositionsDiagnostic(d, reg)).map((o) => o.texte);
-      const occItems = [];
-      if (occ.length) occItems.push("difficultés dans " + joindre(occ));
-      ind.occupations.forEach((x) => occItems.push(x));
-      if (d.diagImpact.trim()) occItems.push(min(d.diagImpact.trim()).replace(/\.$/, ""));
-      if (occItems.length) liste("Sur le plan des occupations :", occItems);
-      if (evo && evo.lignes.some((x) => x.tendance)) {
-        liste("Évolution depuis le bilan du " + dateCourte(evo.passation) + " :", syntheseEvolution(evo).map((x) => min(TENDANCES[x[0]]) + " : " + joindre(x[1])));
-      }
-
-      let enonce;
-      if (!ind.facteurs.length && !occ.length) enonce = "[Diagnostic à rédiger une fois les bilans saisis.]";
+      const l = [presentationDiagnostic(d, r, a), "", syntheseConstats(d, r, tests, ind, evo && evo.lignes.some((x) => x.tendance) ? { passation: evo.passation, tendances: syntheseEvolution(evo) } : null, a)];
+      if (!enonce) l.push("", "[Diagnostic à rédiger une fois les bilans saisis.]");
       else {
-        enonce = a.sujet + " présente des difficultés " + (occ.length ? "dans " + joindre(occ) : "[occupations à préciser]") +
-          (ind.facteurs.length ? ", en lien avec " + joindre(ind.facteurs) : "") +
-          (d.envObstacles.trim() ? " ; facteurs environnementaux : " + min(d.envObstacles.trim()).replace(/\.$/, "") : "") + ".";
+        // Au-delà de cinq facteurs, la phrase devient illisible : les premiers sont cités, tous sont dans la synthèse.
+        const f = regrouper(ind.facteurs), lien = !f.length ? "" : f.length > 5 ? ", en lien notamment avec " + joindre(f.slice(0, 5)) : ", en lien avec " + joindre(f);
+        l.push("", "En conclusion, " + a.sujetMin + " présente des difficultés " + (occ.length ? "dans " + joindre(occ) : "[occupations à préciser]") + lien +
+          ". Ce diagnostic ergothérapique s'appuie sur les bilans réalisés et sur l'entretien avec " + a.sujetMin + " et sa famille.");
       }
-      l.push("", "Diagnostic ergothérapique : " + enonce);
-      const appuiSur = sourcesDiagnostic(d, reg);
-      if (appuiSur.length && (ind.facteurs.length || occ.length)) l.push("Ce diagnostic s'appuie sur " + joindre(appuiSur) + ", ainsi que sur l'entretien avec " + a.sujetMin + " et sa famille.");
-      const appui = [];
-      if (d.conclusionForces.trim()) appui.push(min(d.conclusionForces.trim()).replace(/\.$/, ""));
-      if (d.reperage === "bon") appui.push("une bonne prise d'informations visuelles en copie");
-      if (appui.length) l.push("Points d'appui : " + appui.join(" ; ") + ".");
       out.conclusion = l.join("\n");
     }
 
@@ -2071,8 +2134,7 @@
     // Synthèse pour l'école : constats, points d'appui, aménagements, suivi (sans données familiales ni médicales).
     {
       const l = ["Bilan en ergothérapie réalisé le " + (dateLongue(d.passation) || "[date]") + "."];
-      const enonce = /Diagnostic ergothérapique : (.*)$/m.exec(out.conclusion);
-      if (enonce && !/^\[/.test(enonce[1])) l.push(enonce[1]);
+      if (enonce) l.push(enonce.replace(/\.$/, "") + (d.envObstacles.trim() ? " ; facteurs environnementaux : " + min(d.envObstacles.trim()).replace(/\.$/, "") : "") + ".");
       if (ind.constats.length) {
         l.push("Le bilan met en évidence :");
         ind.constats.forEach((x, i) => l.push("– " + x + (i === ind.constats.length - 1 ? "." : " ;")));
@@ -2463,7 +2525,7 @@
     nombre, maj, min, age, formaterAge, formaterDS, formaterNombre, dateCourte, dateLongue, aujourdhui, quantileNormal,
     normesVides, normaliserNormes, reglagesParDefaut, normaliserReglages, praticienVide,
     dossierVide, normaliserDossier, pointsTaille, niveau, dsLigne, zonesLegende,
-    calculerBHK, calculerTests, rediger, redigerSansSigles, titreSection, texteVersBlocs, modeleDocument,
+    calculerBHK, calculerTests, rediger, redigerSansSigles, MAX_SYNTHESE, titreSection, texteVersBlocs, modeleDocument,
     SECTIONS_ECOLE, modeleSyntheseEcole, modeleBilanSynthese, modeleAnnexes, CHAMPS_DIAG, propositionsDiagnostic, occupationsRetenues, sourcesDiagnostic, mesures, instantane, evolution, TENDANCES, normesPresentes, ageMois,
     donneesGraphiques, TITRES_GRAPHIQUES, LARGEURS_GRAPHIQUES, accords, indicateurs, papier, cellule,
     PHOTOS_MAX, normaliserPhotos, blocsPhotos,

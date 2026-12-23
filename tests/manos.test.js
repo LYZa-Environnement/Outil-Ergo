@@ -110,7 +110,7 @@ test("Man.O.S dans le bilan : lignes, compte rendu, graphique et diagnostic", ()
   const m = B.modeleDocument(d, reg);
   assert.ok(m.blocs.some((b) => b.type === "graphique" && b.id === "manos"));
   const constats = B.rediger(d, reg).conclusion;
-  assert.match(constats, /des difficultés de manipulation des outils scolaires \(Man\.O\.S : manipulation \(total\) DS .* ; surtout pour outil A et outil B\)/);
+  assert.match(constats, /des difficultés de manipulation des outils scolaires/);
   const p = B.propositionsDiagnostic(d, reg);
   assert.ok(p.occupations.some((o) => o.id === "outils" && o.sources.some((s) => /^Man\.O\.S : manipulation \(total\) DS/.test(s))));
   // Sans grille : ancienne saisie libre

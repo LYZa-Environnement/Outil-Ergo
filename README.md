@@ -47,7 +47,7 @@ Dans la version ouverte depuis le lien claude.ai, l'impression directe n'est pas
 
 ### Diagnostic et préconisations
 
-Le diagnostic regroupe les constats du bilan sur le plan de la personne, de l'environnement et des occupations, puis formule l'énoncé : « X présente des difficultés dans [occupations], en lien avec [facteurs] », suivi des points d'appui et de la phrase « Ce diagnostic s'appuie sur [bilans et questionnaires saisis], ainsi que sur l'entretien avec X et sa famille ».
+Le diagnostic tient en trois paragraphes rédigés : une phrase de présentation (prénom, âge, motif d'orientation), la synthèse des constats en dix lignes au plus (sans score ni nom de test, qui sont dans le tableau récapitulatif ; si le texte est trop long, les phrases automatiques les moins utiles sont retirées, jamais ce que l'ergothérapeute a écrit), puis la conclusion : « En conclusion, X présente des difficultés dans [occupations], en lien avec [facteurs] ».
 
 **Pré-remplissage expliqué.** L'outil remplit d'avance les champs du diagnostic à partir de ce qui est saisi, et indique sous chaque champ d'où vient la proposition (« 💡 D'après : … ») :
 

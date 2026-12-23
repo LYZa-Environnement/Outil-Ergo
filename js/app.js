@@ -3789,7 +3789,8 @@
     const ap = $("#apercu-diagnostic");
     if (ap) {
       const t = cr.conclusion && cr.conclusion.modifie ? cr.conclusion.texte : genere.conclusion || "";
-      ap.innerHTML = t.split("\n").filter((l) => l.trim()).map((l) => `<p>${esc(l)}</p>`).join("");
+      const paras = t.split("\n").filter((l) => l.trim()), trop = paras.some((l) => l.length > B.MAX_SYNTHESE && !/^En conclusion/.test(l));
+      ap.innerHTML = paras.map((l) => `<p>${esc(l)}</p>`).join("") + (trop ? `<p class="alerte">La synthèse dépasse dix lignes : raccourcissez les champs ci-dessus ou le texte de la section.</p>` : "");
     }
   }
   async function reproposerDiagnostic(k) {

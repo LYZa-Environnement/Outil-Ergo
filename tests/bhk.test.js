@@ -102,13 +102,15 @@ test("rédaction : accords, BHK, conclusion, préconisations", () => {
   assert.match(t.bhk, /EVA 2\/10/);
   assert.match(t.observation, /Geste graphique : sens de tracé partiellement respecté\./);
   assert.match(t.complementaires, /Coordination œil-main : note standard 5 \(faible selon le manuel\), DS −1,67, très inférieur à la moyenne, pathologique\./);
-  assert.match(t.conclusion, /^Léa est une enfant de 8 ans et 7 mois, scolarisée en CE2\./);
-  assert.match(t.conclusion, /Sur le plan de la personne :\n/);
-  assert.match(t.conclusion, /une lenteur d'écriture marquée \(BHK : DS −1,50\)/);
-  assert.match(t.conclusion, /des difficultés visuo-perceptives et visuo-motrices \(DTVP-3 : coordination œil-main DS −1,67\)/);
-  assert.match(t.conclusion, /Diagnostic ergothérapique : Léa présente des difficultés dans la production écrite en classe, la copie et la prise de notes et les évaluations écrites, en lien avec une lenteur d'écriture/);
-  assert.match(t.conclusion, /Ce diagnostic s'appuie sur le BHK, l'observation de l'écriture et le DTVP-3, ainsi que sur l'entretien avec Léa et sa famille\./);
-  assert.match(t.conclusion, /Points d'appui : volontaire et attentive ; une bonne prise d'informations visuelles en copie\./);
+  // Diagnostic : présentation, synthèse rédigée, conclusion ; ni puce ni score.
+  assert.match(t.conclusion, /^Léa, 8 ans et 7 mois, est orientée en ergothérapie pour /);
+  assert.equal(t.conclusion.split("\n\n").length, 3);
+  assert.ok(!/^–/m.test(t.conclusion) && !/DS|BHK/.test(t.conclusion));
+  assert.match(t.conclusion, /La qualité de l'écriture est dans la moyenne mais la vitesse est très inférieure à la moyenne/);
+  assert.match(t.conclusion, /mettent en évidence .*des difficultés visuo-perceptives et visuo-motrices/);
+  assert.match(t.conclusion, /En conclusion, Léa présente des difficultés dans la production écrite en classe, la copie et la prise de notes et les évaluations écrites, en lien avec une lenteur d'écriture/);
+  assert.match(t.conclusion, /s'appuie sur les bilans réalisés et sur l'entretien avec Léa et sa famille\./);
+  assert.match(t.conclusion, /Les points d'appui relevés sont : volontaire et attentive et une bonne prise d'informations visuelles en copie\./);
   assert.match(t.preconisations, /Aménagements scolaires à formaliser dans un PAP :\n– Accorder un tiers-temps .* \(en lien avec la lenteur d'écriture, BHK : DS −1,50\)\./);
   assert.match(t.salutations, /scolarisation de Léa/);
 });
@@ -131,6 +133,18 @@ test("DS par critère avec les normes de chaque critère", () => {
   assert.match(t.bhk, /des lignes non planes \(4 lignes sur 5, DS −2,00\)/);
   assert.match(t.bhk, /le critère le plus atypique est lignes non planes \(DS −2,00\)/);
   assert.equal(B.formaterDS(-12), "< −5");
+});
+
+test("diagnostic : phrase de présentation selon le motif saisi, synthèse limitée à dix lignes", () => {
+  const dit = (o) => B.rediger(dossierTest(o), reglagesTest()).conclusion.split("\n")[0];
+  assert.equal(dit({ motif: "Bilan en ergothérapie pour des difficultés d'écriture.", orientation: "le médecin scolaire" }), "Léa, 8 ans et 7 mois, est orientée en ergothérapie par le médecin scolaire pour des difficultés d'écriture.");
+  assert.match(dit({ motif: "Difficultés de concentration" }), /pour des difficultés de concentration\.$/);
+  assert.match(dit({ motif: "Bilan suite à une demande de l'école" }), /en ergothérapie suite à une demande de l'école\.$/);
+  assert.match(dit({ motif: "Léa se plaint de la main. Elle est lente" }), /Le motif de cette orientation est le suivant : Léa se plaint de la main\. Elle est lente\.$/);
+  // Texte trop long : les phrases automatiques cèdent la place, jamais celles de l'ergothérapeute.
+  const mot = (n) => Array.from({ length: n }, (_, i) => "point" + i).join(" ");
+  const c = B.rediger(dossierTest({ envObstacles: mot(60), conclusionPoints: "Elle " + mot(60), diagAuto: { envObstacles: "auto", conclusionPoints: "manuel" } }), reglagesTest()).conclusion;
+  assert.ok(!/obstacles relevés/.test(c) && /Elle point0/.test(c) && c.split("\n\n")[1].length <= B.MAX_SYNTHESE);
 });
 
 test("bilan sensoriel : OTIPIS, Dunn 2, SensOT-dir, et diagnostic", () => {
@@ -194,7 +208,7 @@ test("BHK ado : 9 critères, normes de classe ou tous niveaux", () => {
   assert.match(t.bhk, /^On observe sur l'épreuve du BHK ado que :/);
   assert.match(t.bhk, /250 caractères en 5 minutes, soit 50,0 caractères par minute \(10,00 mots par minute\)/);
   assert.match(t.bhk, /une instabilité de la forme des mots \(5 phrases sur 5\)/);
-  assert.match(t.conclusion, /\(BHK ado : DS −2,00\)/);
+  assert.match(t.conclusion, /est très inférieure à la moyenne/);
   assert.equal(B.titreSection("Copie de texte : {bhk}", d), "Copie de texte : BHK ado");
   const vide = B.calculerBHK(Object.assign(B.dossierVide(), { groupe: "6e" }), reg);
   assert.equal(vide.complet, false);
@@ -269,7 +283,7 @@ test("DCDQ : constat, raison praxies et ligne du tableau récapitulatif", () => 
   assert.match(t.complementaires, /indication d'un risque de trouble développemental de la coordination/);
   assert.match(t.complementaires, /seuil de 56/);
   assert.match(t.complementaires, /sensibilité de 1,00 et une spécificité de 0,74/);
-  assert.match(t.conclusion, /risque de trouble développemental de la coordination au DCDQ-FE/);
+  assert.match(t.conclusion, /une indication d'un risque de trouble développemental de la coordination, qui reste à confirmer par un médecin/);
   const p = B.proposerPreconisations(d, reglagesTest()).find((x) => x.id === "reed-praxies");
   assert.match(p.raison, /DCDQ 30\/75/);
   const m = B.modeleDocument(d, reglagesTest());
@@ -354,7 +368,7 @@ test("OT'Hope et tri de cartes : résultats, objectifs et raisons", () => {
   assert.match(t.cartesActivites, /a classé 2 cartes/);
   assert.match(t.cartesActivites, /– Difficile : faire ses lacets\./);
   assert.match(t.cartesActivites, /voudrait mieux réussir : faire ses lacets/);
-  assert.match(t.preconisations, /Faire du vélo \(priorité 1 de Léa : arriver à le faire\)/);
+  assert.match(t.preconisations, /Faire du vélo \(priorité 1 de Léa, arriver à le faire\)/);
   // Les résultats restent lisibles même sans les définitions des cartes.
   const n = B.normaliserDossier(JSON.parse(JSON.stringify(d)));
   assert.equal(n.cartes.activites.resultats[0].rapport, "faire ses lacets");
@@ -369,11 +383,11 @@ test("OT'Hope en physique : cinq priorités dans l'ordre, compte rendu, objectif
   const t = B.rediger(d, reglagesTest());
   assert.match(t.othope, /avec les cartes et le plateau/);
   assert.match(t.othope, /– Priorité 1 : faire ses lacets \(arriver à le faire\)\.\n– Priorité 2 : faire du vélo \(progresser\)\.\n– Priorité 3 : dessiner un dragon\./);
-  assert.match(t.preconisations, /Objectifs d'intervention :\n– Faire ses lacets \(priorité 1 de Léa : arriver à le faire\)\./);
+  assert.match(t.preconisations, /Objectifs d'intervention :\n– Faire ses lacets \(priorité 1 de Léa, arriver à le faire\)\./);
   assert.ok(B.propositionsDiagnostic(d, reglagesTest()).occupations.some((o) => o.id === "habillage"));
   const m = JSON.stringify(U.modeleSuivi(d, reglagesTest()));
   assert.match(m, /Priorités choisies par l'enfant/);
-  assert.match(m, /Nager \(priorité 5 de Léa : progresser\)/);
+  assert.match(m, /Nager \(priorité 5 de Léa, progresser\)/);
   assert.match(m, /reprendre ses priorités dans l'ordre \(1\. faire ses lacets ; 2\. faire du vélo/);
   // Autres activités : trois catégories, anciennes saisies classées d'après les cartes du kit.
   const n = B.normaliserDossier({ prenom: "Léa", othope: { fait: "oui", mode: "physique", items: [{ activite: "Tricoter", cat: "loisirs", niveau: "aide" }, { activite: "Faire ses lacets" }, { activite: "Ranger le garage" }, { activite: "" }] } });
@@ -416,7 +430,7 @@ test("OT'Hope à l'écran : jeu de cartes, passation, grille et rédaction", () 
   assert.match(t.othope, /Autres activités que Léa aimerait réussir : faire du vélo\./);
   assert.match(t.othope, /– Priorité 1 : faire ses lacets \(arriver à le faire\)\./);
   assert.doesNotMatch(t.othope, /ski/);
-  assert.match(t.preconisations, /Faire ses lacets \(priorité 1 de Léa : arriver à le faire\)/);
+  assert.match(t.preconisations, /Faire ses lacets \(priorité 1 de Léa, arriver à le faire\)/);
   // Réglages : dernière sélection gardée, cartes personnelles OT'Hope acceptées.
   const reg = B.normaliserReglages(Object.assign(B.reglagesParDefaut(), { othopeSelection: ["o-lacets", "bad id"], cartesPerso: [{ jeu: "othope", texte: "Faire du poney" }] }));
   assert.deepEqual(reg.othopeSelection, ["o-lacets"]);
@@ -454,7 +468,7 @@ test("réévaluation : comparaison avec le bilan précédent", () => {
   const t = B.rediger(apres, reg);
   assert.match(t.evolution, /Comparaison avec le bilan du 20\/04\/2026 \(CE2\)/);
   assert.match(t.evolution, /– En progrès : qualité \(BHK\) et vitesse \(BHK\)\./);
-  assert.match(t.conclusion, /Évolution depuis le bilan du 20\/04\/2026/);
+  assert.match(t.conclusion, /Depuis le bilan du 20\/04\/2026, l'évolution est la suivante : /);
   const m = B.modeleDocument(apres, reg);
   assert.ok(m.blocs.some((b) => b.type === "tableau" && JSON.stringify(b).indexOf("Bilan du 20/04/2026") >= 0));
   assert.equal(B.normaliserDossier({}).precedent, null);
@@ -1151,7 +1165,7 @@ test("diagnostic ergothérapique pré-rempli : propositions expliquées, AVQ des
   assert.ok(!/selon ses parents/.test(p.champs.diagImpact.texte || ""));
   assert.match(p.champs.envObstacles.texte, /environnements bruyants ou très stimulants/);
   assert.match(p.champs.envObstacles.texte, /pas d'aménagement en place à l'école/);
-  assert.match(p.champs.conclusionContexte.texte, /^Suivis en cours : orthophonie depuis 2024\./);
+  assert.equal(p.champs.conclusionContexte.texte, ""); // plus de contexte proposé : la présentation tient en une phrase
   const cr = B.rediger(d, reg);
   assert.ok(!/questionnaire d'autonomie/i.test(cr.conclusion + cr.bilans));
   assert.match(cr.avqParents, /Selon ses parents, Léa est autonome pour les repas, mais n'est pas autonome pour l'habillage\./);
