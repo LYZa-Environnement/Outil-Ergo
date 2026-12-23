@@ -811,10 +811,10 @@
 
       <fieldset class="groupe" id="bloc-texte-cr">
         <legend>📝 Texte du compte rendu</legend>
-        <p class="note">Le texte suit la saisie. Une section modifiée à la main ne suit plus la saisie, sauf si vous la rétablissez. Les passages entre crochets sont surlignés dans le Word. Chaque partie se replie en touchant son titre.</p>
+        <p class="note">Le texte suit la saisie ; les sigles et abréviations y sont écrits en toutes lettres. Une section modifiée à la main ne suit plus la saisie, sauf si vous la rétablissez. Les passages entre crochets sont surlignés dans le Word. Chaque partie se replie en touchant son titre.</p>
         <div class="ortho" id="ortho">
           <button type="button" class="bouton bouton-second" data-action="ortho">🔎 Vérifier l'orthographe</button>
-          <p class="note">La vérification se fait sur cet appareil : le texte n'est envoyé nulle part. Elle repère les mots mal écrits et les mots répétés, pas les accords ni la grammaire : une relecture reste nécessaire.</p>
+          <p class="note">La vérification se fait sur cet appareil : le texte n'est envoyé nulle part. Elle repère les mots mal écrits, les mots répétés et les sigles que l'outil ne connaît pas, pas les accords ni la grammaire : une relecture reste nécessaire.</p>
           <div id="ortho-resultats" aria-live="polite"></div>
         </div>
         <div id="sections"></div>
@@ -1082,6 +1082,7 @@
   <script src="js/lespargot.js"></script>
   <script src="js/dtvp3.js"></script>
   <script src="js/nepsy.js"></script>
+  <script src="js/sigles.js"></script>
   <script src="js/bhk.js"></script>
   <script src="js/suivi.js"></script>
   <script src="js/docx.js"></script>

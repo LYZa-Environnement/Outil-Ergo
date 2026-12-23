@@ -274,7 +274,7 @@ test("DCDQ : constat, raison praxies et ligne du tableau récapitulatif", () => 
   assert.match(p.raison, /DCDQ 30\/75/);
   const m = B.modeleDocument(d, reglagesTest());
   const recap = m.blocs.filter((b) => b.type === "tableau").map((b) => JSON.stringify(b)).join("");
-  assert.match(recap, /Risque de TDC/);
+  assert.match(recap, /Risque de trouble développemental de la coordination/);
 });
 
 test("MCRO : moyennes, réévaluation et tableau", () => {
@@ -292,7 +292,7 @@ test("MCRO : moyennes, réévaluation et tableau", () => {
   assert.match(t.mcro, /cliniquement significative/);
   assert.match(t.preconisations, /Améliorer le rendement et la satisfaction de Léa pour : faire ses lacets/);
   const m = B.modeleDocument(d, reglagesTest());
-  const i = m.blocs.findIndex((b) => b.type === "h" && /MCRO/.test(b.texte));
+  const i = m.blocs.findIndex((b) => b.type === "h" && /rendement occupationnel/i.test(b.texte));
   assert.ok(i > 0);
   const tab = m.blocs.slice(i).find((b) => b.type === "tableau");
   assert.equal(tab.lignes.length, 4);
@@ -446,7 +446,7 @@ test("synthèse pour l'école : sans données familiales, avec aménagements", (
   const tout = JSON.stringify(m);
   ["Lilas", "séparés", "Prématurité", "M. et Mme"].forEach((x) => assert.ok(tout.indexOf(x) < 0, x));
   assert.match(tout, /Accorder un tiers-temps/);
-  assert.match(tout, /formaliser dans un PAP/);
+  assert.match(tout, /formaliser dans un plan d'accompagnement personnalisé/);
   assert.match(tout, /Un accompagnement en ergothérapie est proposé : ","b":true\},\{"t":"rééducation graphique/);
   assert.match(tout, /réévaluation est prévue dans 6 mois/);
   assert.match(tout, /06 00 00 00 00/);
@@ -630,8 +630,8 @@ test("accueil adapté : la raison reste interne, sauf choix explicite", () => {
   d.pco = Object.assign(Acc.pcoVide(), { actif: "oui", plateforme: "PCO TND 50", medecin: "Dr Durand" });
   assert.ok(!/avis médical/.test(B.rediger(d, reg).preconisations));
   const cr = JSON.stringify(B.modeleDocument(d, reg));
-  assert.match(cr, /plateforme de coordination et d'orientation des troubles du neurodéveloppement \(PCO TND 50\)/);
-  assert.match(cr, /La famille, le médecin traitant \(Dr Durand\) et la plateforme/);
+  assert.match(cr, /plateforme de coordination et d'orientation des troubles du neurodéveloppement \(département 50\)/);
+  assert.match(cr, /La famille, le médecin traitant \(docteur Durand\) et la plateforme/);
   assert.ok(!/plateforme/.test(JSON.stringify(B.modeleSyntheseEcole(d, reg))));
   // Diagnostic posé : mentionné seulement si la case est cochée.
   d.adaptation.raison = "tsa";
@@ -1231,8 +1231,8 @@ test("Exner et Benbow : graphique 0 à 3 par main dans le compte rendu", () => {
   const cr = B.modeleDocument(d, reg), an = B.modeleAnnexes(d, reg);
   ["bhk-criteres", "manip", "dcdq"].forEach((id) => assert.ok(!figures(cr).includes(id)));
   assert.deepEqual(figures(an), ["bhk-criteres", "manip", "dcdq"]);
-  assert.match(JSON.stringify(cr.blocs), /Figure en annexe 1 \(document joint\) : Score de chaque critère du BHK\./);
-  assert.match(JSON.stringify(cr.blocs), /Figure en annexe 3 \(document joint\) : DCDQ-FE/);
+  assert.match(JSON.stringify(cr.blocs), /Figure en annexe 1 \(document joint\) : Score de chaque critère de l'échelle d'évaluation rapide de l'écriture\./);
+  assert.match(JSON.stringify(cr.blocs), /Figure en annexe 3 \(document joint\) : questionnaire sur le développement de la coordination/i);
   assert.deepEqual(figures(B.modeleAnnexes(d, reg, { bhk: "" })), ["manip", "dcdq"]); // section retirée du compte rendu
   assert.equal(B.modeleAnnexes(B.dossierVide(), reg).annexes.length, 0);
   const svg = G.dessiner("manip", g).svg;

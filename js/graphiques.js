@@ -129,10 +129,11 @@
 
   /* ---------- ESO ---------- */
 
-  function rouesEso(e) {
+  // clair : dans les documents, les secteurs portent un numéro et leur nom complet est en légende (pas de sigle).
+  function rouesEso(e, clair) {
     const val = S.valeursRoues(e);
-    const L = 840, H = 352, R = 110, cy = 204;
-    let c = `<text x="${L / 2}" y="26" font-size="16" font-weight="700" fill="#111" text-anchor="middle">Profil ESO par domaine d'occupation</text>`;
+    const L = 840, H = clair ? 402 : 352, R = 110, cy = 204;
+    let c = `<text x="${L / 2}" y="26" font-size="16" font-weight="700" fill="#111" text-anchor="middle">${clair ? "Engagement sensori-occupationnel" : "Profil ESO"} par domaine d'occupation</text>`;
     S.DOMAINES_ESO.forEach((dm, k) => {
       const cx = 140 + k * 280;
       c += `<text x="${cx}" y="54" font-size="14" font-weight="700" fill="#1F3A5F" text-anchor="middle">${x(dm[1])}</text>`;
@@ -144,7 +145,7 @@
         const [x1, y1] = polaire(cx, cy, R, a0);
         c += `<line x1="${cx}" y1="${cy}" x2="${n(x1)}" y2="${n(y1)}" stroke="${TRAIT}" stroke-width="1.4"/>`;
         const [lx, ly] = polaire(cx, cy, R + 17, a0 + pas / 2);
-        c += `<text x="${n(lx)}" y="${n(ly)}" font-size="12" font-weight="700" fill="#222" text-anchor="middle" dominant-baseline="middle">${sc}</text>`;
+        c += `<text x="${n(lx)}" y="${n(ly)}" font-size="12" font-weight="700" fill="#222" text-anchor="middle" dominant-baseline="middle">${clair ? i + 1 : sc}</text>`;
         if (v !== null) {
           const [vx, vy] = polaire(cx, cy, R * 0.82, a0 + pas / 2);
           c += `<text x="${n(vx)}" y="${n(vy)}" font-size="10" fill="#1F3A5F" text-anchor="middle" dominant-baseline="middle">${String(v).replace(".", ",")}</text>`;
@@ -152,6 +153,7 @@
       });
       [1, 2, 3].forEach((r) => { c += `<circle cx="${cx}" cy="${cy}" r="${(R * r) / 3}" fill="none" stroke="${TRAIT}" stroke-width="1.3"/>`; });
     });
+    if (clair) S.SECTEURS_ESO.forEach((sc, i) => { c += `<text x="${30 + (i % 4) * 200}" y="${346 + Math.floor(i / 4) * 18}" font-size="12" fill="#222"><tspan font-weight="700">${i + 1}</tspan> ${x(S.SECTEURS_NOMS_ESO[sc].nom)}</text>`; });
     c += `<text x="${L / 2}" y="${H - 12}" font-size="11" fill="#555" text-anchor="middle">Score moyen par secteur, de 0 (centre) à 3 (bord) ; 3 = engagement adapté</text>`;
     return { svg: svg(L, H, c, "Profil ESO par domaine d'occupation"), l: L, h: H };
   }
@@ -268,9 +270,9 @@
   function manosOutils(d) {
     const vmin = -4, vmax = 3, lab = 190, larg = 380, droite = 190, L = lab + larg + droite, h = 40, haut = 64;
     const lignes = d.lignes.concat(d.total ? [d.total] : []);
-    const textes = ["Écart avec " + (d.reference || "les enfants de la même classe") + " (étalonnage du Man.O.S), en déviations standard (DS). À gauche de 0 : en dessous de la moyenne." +
+    const textes = ["Écart avec " + (d.reference || "les enfants de la même classe") + " (étalonnage du test), en déviations standard. À gauche de 0 : en dessous de la moyenne." +
       (d.temps ? " Pour le temps, une DS négative signifie plus lent que la moyenne." : ""), "Couleur : zone d'interprétation de chaque résultat."];
-    const lignesL = textes.reduce((a, t) => a.concat(couperLegende(t, L - 60, 11.5)), []);
+    const lignesL = textes.reduce((a, t) => a.concat(couperLegende(t, L - 180, 11.5)), []);
     const bas = haut + lignes.length * h;
     const H = bas + 40 + 26 + lignesL.length * 16 + 52;
     const X = (v) => lab + ((Math.max(vmin, Math.min(vmax, v)) - vmin) / (vmax - vmin)) * larg;
@@ -319,7 +321,7 @@
     const textes = ["Barre : score de dégradation du critère, de 0 (aucune dégradation) à 5 (dégradation maximale). Plus la barre est longue, plus le critère est dégradé ; un point vert signale un critère sans dégradation."];
     if (avecNormes) textes.push("Entre parenthèses et en couleur : écart avec " + (d.reference || "les enfants du même âge ou de la même classe") + ", en déviations standard (DS) ; " + (d.inverse ? "une DS négative signifie plus de dégradation que la moyenne." : "une DS positive signifie plus de dégradation que la moyenne."));
     else textes.push("Sans normes : vert = aucune dégradation, orange = score de 1 à 2, rouge = score de 3 à 5.");
-    const lignesL = textes.reduce((a, t) => a.concat(couperLegende(t, L - 60, 11.5)), []);
+    const lignesL = textes.reduce((a, t) => a.concat(couperLegende(t, L - 180, 11.5)), []);
     const H = haut + d.criteres.length * h + 34 + 10 + lignesL.length * 16 + (avecNormes ? 52 : 8);
     const X = (v) => lab + (v / 5) * larg;
     let c = `<text x="${L / 2}" y="26" font-size="16" font-weight="700" fill="#111" text-anchor="middle">${x(d.titre)}</text>`;
@@ -374,7 +376,7 @@
   function dcdq(d) {
     const lab = 260, larg = 340, L = lab + larg + 90, h = 34, haut = 46;
     const lignes = d.facteurs.concat([{ nom: "Score total", total: d.total, max: 75, min: 15, seuil: d.seuil }]);
-    const H = haut + lignes.length * h + 34;
+    const H = haut + lignes.length * h + 50;
     let c = `<text x="${L / 2}" y="26" font-size="16" font-weight="700" fill="#111" text-anchor="middle">DCDQ-FE : scores par catégorie</text>`;
     lignes.forEach((f, i) => {
       const y = haut + i * h, mn = f.min || 0, X = (v) => lab + ((v - mn) / (f.max - mn)) * larg;
@@ -388,7 +390,7 @@
       }
       c += `<text x="${lab + larg + 8}" y="${y + 21}" font-size="12.5" font-weight="700" fill="#222">${f.total}/${f.max}</text>`;
     });
-    c += `<text x="${L / 2}" y="${H - 6}" font-size="10.5" fill="#555" text-anchor="middle">Un score plus bas signale plus de difficultés rapportées. Total ≤ 56 : indication d'un risque de TDC (repérage, pas un diagnostic).</text>`;
+    c += `<text x="${L / 2}" y="${H - 22}" font-size="10.5" fill="#555" text-anchor="middle">Un score plus bas signale plus de difficultés rapportées.</text><text x="${L / 2}" y="${H - 7}" font-size="10.5" fill="#555" text-anchor="middle">Total ≤ 56 : indication d'un risque de TDC (repérage, pas un diagnostic).</text>`;
     return { svg: svg(L, H, c, "Graphique du DCDQ-FE"), l: L, h: H };
   }
 
@@ -524,14 +526,14 @@
     "eso-items": "ESO : réponses détaillées",
   };
 
-  function graphique(id, senso) {
+  function graphique(id, senso, clair) {
     const s = S.normaliser(senso);
     if (!S.aDesDonnees(s, id)) return null;
     switch (id) {
       case "otipis": return profilOC(s.otipis);
       case "dunn-enfant": return profilDunn("enfant", s.dunnEnfant);
       case "dunn-scolaire": return profilDunn("scolaire", s.dunnScolaire);
-      case "eso-roues": return rouesEso(s.eso);
+      case "eso-roues": return rouesEso(s.eso, clair);
       case "eso-systemes": return systemesEso(s.eso);
       case "eso-items": return itemsEso({ domaines: S.itemsEso(s.eso) });
     }
@@ -539,7 +541,13 @@
   }
 
   // Bloc « graphique » du modèle de document : données préparées, ou graphique du bilan sensoriel.
-  function deBloc(b, senso) { return b.donnees ? dessiner(b.id, b.donnees) : graphique(b.id, senso); }
+  // clair : sans sigle, avec le domaine de chaque bilan à la place de son nom abrégé (les noms complets seraient coupés).
+  const DOMAINES_BILANS = { "BHK": "Écriture", "BHK ado": "Écriture", "DTVP-3": "Visuel", "NEPSY-II": "Visuospatial", "MABC-3": "Motricité", "Man.O.S": "Outils scolaires", "EVIC": "Clavier", "EViC": "Clavier", "DCDQ": "Coordination", "DCDQ-FE": "Coordination", "MCRO": "Occupations", "ESO": "Engagement sensoriel" };
+  function deBloc(b, senso, clair) {
+    if (!b.donnees) return graphique(b.id, senso, clair);
+    const d = clair && Array.isArray(b.donnees.lignes) ? Object.assign({}, b.donnees, { lignes: b.donnees.lignes.map((l) => (l.bilan ? Object.assign({}, l, { bilan: DOMAINES_BILANS[l.bilan] || l.bilan }) : l)) }) : b.donnees;
+    return dessiner(b.id, d);
+  }
 
   return { graphique: graphique, dessiner: dessiner, deBloc: deBloc, TITRES: TITRES };
 });

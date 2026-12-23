@@ -23,7 +23,7 @@
     return Number.isFinite(n) ? n : null;
   }
   function texte(v, max) { const t = typeof v === "string" ? v : v === null || v === undefined ? "" : String(v); return max ? t.slice(0, max) : t; }
-  function min(s) { return s && /^[A-ZÀ-Ý][a-zà-ÿ]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+  function min(s) { return s && /^[A-ZÀ-Ý](?:[a-zà-ÿ]| [a-zà-ÿ])/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
   function maj(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
   function fr(v, d) { return (d === undefined ? String(Math.round(v * 100) / 100) : v.toFixed(d)).replace(".", ","); }
   function formaterDS(v) { return (v > 0 ? "+" : v < 0 ? "−" : "") + fr(Math.abs(v), 2); }

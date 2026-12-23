@@ -317,6 +317,7 @@ js/partage.js     partage chiffré entre praticiennes, fusion des dossiers, empr
 js/suivi.js       plan de suivi, carnet des parents et documents d'accueil : axes de travail, exercices, calendrier, GAS
 js/graphiques.js  graphiques en SVG (profils sensoriels, DS, critères du BHK, Man.O.S, MCRO, DCDQ, évolution)
 js/dtvp3.js       DTVP-3 : cotation item par item, plafonds, scores bruts, composites, termes, score de différence
+js/sigles.js      sigles et abréviations écrits en toutes lettres dans le compte rendu, la synthèse, l'école et les annexes
 js/manos.js       Man.O.S : notes brutes, DS, temps, totaux, rédaction (grille et normes : fichier du cabinet)
 js/bhk.js         référentiel, calculs, diagnostic, rédaction, modèle du document
 js/docx.js        génération du .docx (texte, tableaux, images)

@@ -5,9 +5,9 @@
  * Aucune dépendance au navigateur : utilisable dans la page et dans les tests Node.
  */
 (function (racine, fabrique) {
-  if (typeof module === "object" && module.exports) module.exports = fabrique(require("./sensoriel.js"), require("./occupation.js"), require("./accueil.js"), require("./seances.js"), require("./clavier.js"), require("./manos.js"), require("./ajuriaguerra.js"), require("./dtvp3.js"), require("./lespargot.js"), require("./nepsy.js"));
-  else racine.BHK = fabrique(racine.Senso, racine.Occup, racine.Accueil, racine.Seances, racine.Clavier, racine.Manos, racine.Ajuri, racine.Dtvp3, racine.Lespargot, racine.Nepsy);
-})(typeof self !== "undefined" ? self : this, function (Senso, Occup, Accueil, Seances, Clavier, Manos, Ajuri, Dtvp3, Lespargot, Nepsy) {
+  if (typeof module === "object" && module.exports) module.exports = fabrique(require("./sensoriel.js"), require("./occupation.js"), require("./accueil.js"), require("./seances.js"), require("./clavier.js"), require("./manos.js"), require("./ajuriaguerra.js"), require("./dtvp3.js"), require("./lespargot.js"), require("./nepsy.js"), require("./sigles.js"));
+  else racine.BHK = fabrique(racine.Senso, racine.Occup, racine.Accueil, racine.Seances, racine.Clavier, racine.Manos, racine.Ajuri, racine.Dtvp3, racine.Lespargot, racine.Nepsy, racine.Sigles);
+})(typeof self !== "undefined" ? self : this, function (Senso, Occup, Accueil, Seances, Clavier, Manos, Ajuri, Dtvp3, Lespargot, Nepsy, Sigles) {
   "use strict";
 
   /* ================= Outils ================= */
@@ -22,7 +22,7 @@
   }
   function texte(v) { return typeof v === "string" ? v : v === null || v === undefined ? "" : String(v); }
   function maj(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
-  function min(s) { return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+  function min(s) { return s && !/^[A-ZÀ-Ý]{2}/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
   function point(s) {
     const t = texte(s).trim();
     if (!t) return "";
@@ -2002,7 +2002,7 @@
         l.push(titre);
         items.forEach((x, i) => l.push("– " + x + (i === items.length - 1 ? "." : " ;")));
       };
-      const pers = ind.constats.concat(lignesDe(d.conclusionPoints).map((x) => min(x).replace(/\.$/, "")));
+      const pers = ind.constats.concat(lignesDe(d.conclusionPoints).map((x) => (d.prenom.trim() && x.indexOf(d.prenom.trim()) === 0 ? x : min(x)).replace(/\.$/, "")));
       liste("Sur le plan de la personne :", pers.length ? pers : ["[constats à compléter]"]);
       const env = [];
       if (d.ecoleAmenagements.trim()) env.push("aménagements en place : " + min(d.ecoleAmenagements.trim()).replace(/\.$/, ""));
@@ -2162,8 +2162,8 @@
   function segments(ligne) {
     const runs = [];
     let reste = ligne;
-    const m = /^([A-ZÀ-ÖØ-Ý][^:\[\]]{0,48}?) : ?(.*)$/.exec(ligne);
-    if (m && m[1].split(/\s+/).length <= 8) {
+    const m = /^([A-ZÀ-ÖØ-Ý][^:\[\]]{0,80}?) : ?(.*)$/.exec(ligne);
+    if (m && ((m[1].length <= 49 && m[1].split(/\s+/).length <= 8) || Sigles.NOMS.indexOf(m[1]) >= 0)) {
       runs.push({ t: m[1] + " : ", b: true });
       reste = m[2];
     }
@@ -2195,13 +2195,20 @@
 
   function cellule(t, opts) { return Object.assign({ runs: Array.isArray(t) ? t : [{ t: texte(t) }] }, opts || {}); }
 
+  // Textes du compte rendu, sans sigle ni abréviation.
+  function redigerSansSigles(dossier, reglages) {
+    const out = rediger(dossier, reglages);
+    Object.keys(out).forEach((k) => { out[k] = Sigles.developper(out[k]); });
+    return out;
+  }
+
   function modeleDocument(dossier, reglages, textes) {
     const d = normaliserDossier(dossier);
     const reg = normaliserReglages(reglages);
     const r = calculerBHK(d, reg);
     const tests = calculerTests(d, reg);
-    const gen = rediger(d, reg);
-    const tx = (id) => (textes && typeof textes[id] === "string" ? textes[id] : gen[id]);
+    const gen = redigerSansSigles(d, reg);
+    const tx = (id) => (textes && typeof textes[id] === "string" ? Sigles.developper(textes[id]) : gen[id]);
     const blocs = [];
     const g = donneesGraphiques(d, reg);
     const annexes = listeAnnexes(g, tx);
@@ -2259,7 +2266,7 @@
         }
       }
       if (s.id === "complementaires") blocs.push.apply(blocs, blocGraphique(g, "manos"));
-      annexes.filter((x) => x.section === s.id).forEach((x) => blocs.push({ type: "p", petit: true, runs: [{ t: "Figure en annexe " + x.numero + " (document joint) : " + x.titre + ".", i: true }] }));
+      annexes.filter((x) => x.section === s.id).forEach((x) => blocs.push({ type: "p", petit: true, runs: [{ t: "Figure en annexe " + x.numero + " (document joint) : " + maj(Sigles.developper(x.titre)) + ".", i: true }] }));
       blocs.push.apply(blocs, blocsPhotos(d, s.id));
       if (s.id === "bhk" && d.photoCopie) blocs.push({ type: "photo", donnees: d.photoCopie, l: nombre(d.photoL), h: nombre(d.photoH), alt: "Copie du BHK", largeurCm: 15 });
       if (s.id === "mcro") blocs.push.apply(blocs, blocsMcro(d).concat(blocGraphique(g, "mcro")));
@@ -2272,27 +2279,27 @@
     const sig = signataire(reg);
     if (sig && (sig.nom || sig.titre)) blocs.push({ type: "signature", texte: [sig.nom, sig.titre].filter(Boolean).join(", ") });
 
-    return Object.assign({ titre: "Bilan en ergothérapie" + (nomComplet ? " – " + nomComplet : ""), blocs: blocs }, papier(reg));
+    return Sigles.developperModele(Object.assign({ titre: "Bilan en ergothérapie" + (nomComplet ? " – " + nomComplet : ""), blocs: blocs }, papier(reg)));
   }
 
   // Annexes du compte rendu : une figure par page, dans un document à part.
   function modeleAnnexes(dossier, reglages, textes) {
     const d = normaliserDossier(dossier);
     const reg = normaliserReglages(reglages);
-    const gen = rediger(d, reg);
+    const gen = redigerSansSigles(d, reg);
     const g = donneesGraphiques(d, reg);
-    const annexes = listeAnnexes(g, (id) => (textes && typeof textes[id] === "string" ? textes[id] : gen[id]));
+    const annexes = listeAnnexes(g, (id) => (textes && typeof textes[id] === "string" ? Sigles.developper(textes[id]) : gen[id]));
     const nomComplet = [texte(d.nom).trim().toUpperCase(), texte(d.prenom).trim()].filter(Boolean).join(" ");
     const blocs = [{ type: "titre", texte: "Annexes du compte rendu de bilan en ergothérapie" }];
     const infos = [nomComplet, dateCourte(d.passation) ? "bilan du " + dateCourte(d.passation) : ""].filter(Boolean).join(", ");
     if (infos) blocs.push({ type: "p", runs: [{ t: infos, b: true }] });
     annexes.forEach((x, i) => {
       if (i) blocs.push({ type: "saut" });
-      blocs.push({ type: "h", niveau: 2, texte: "Annexe " + x.numero + " : " + x.titre });
+      blocs.push({ type: "h", niveau: 2, texte: "Annexe " + x.numero + " : " + maj(Sigles.developper(x.titre)) });
       blocs.push.apply(blocs, blocGraphique(g, x.id));
     });
     if (!annexes.length) blocs.push({ type: "p", runs: [{ t: "Aucune figure à mettre en annexe pour ce bilan." }] });
-    return Object.assign({ titre: "Annexes du bilan en ergothérapie" + (nomComplet ? " – " + nomComplet : ""), blocs: blocs, annexes: annexes }, papier(reg));
+    return Sigles.developperModele(Object.assign({ titre: "Annexes du bilan en ergothérapie" + (nomComplet ? " – " + nomComplet : ""), blocs: blocs, annexes: annexes }, papier(reg)));
   }
 
   // Bilan synthétique : l'essentiel en une ou deux pages, avec le diagnostic ergothérapique.
@@ -2301,8 +2308,8 @@
     const reg = normaliserReglages(reglages);
     const r = calculerBHK(d, reg);
     const tests = calculerTests(d, reg);
-    const gen = rediger(d, reg);
-    const tx = (id) => texte(textes && typeof textes[id] === "string" ? textes[id] : gen[id]).trim();
+    const gen = redigerSansSigles(d, reg);
+    const tx = (id) => texte(textes && typeof textes[id] === "string" ? Sigles.developper(textes[id]) : gen[id]).trim();
     const nomComplet = [texte(d.nom).trim().toUpperCase(), texte(d.prenom).trim()].filter(Boolean).join(" ");
     const scol = [TOUTES_CLASSES.indexOf(d.groupe) >= 0 ? d.groupe : "", texte(d.etablissement).trim()].filter(Boolean).join(", ");
     const blocs = [{ type: "titre", texte: "Bilan en ergothérapie : synthèse" }];
@@ -2323,7 +2330,7 @@
     blocs.push({ type: "p", petit: true, runs: [{ t: "Ce document résume le bilan. Le compte rendu complet détaille l'ensemble des observations, des résultats et des questionnaires.", i: true }] });
     const sig = signataire(reg);
     if (sig && (sig.nom || sig.titre)) blocs.push({ type: "signature", texte: [sig.nom, sig.titre].filter(Boolean).join(", ") });
-    return Object.assign({ titre: "Synthèse du bilan en ergothérapie" + (nomComplet ? " – " + nomComplet : ""), blocs: blocs }, papier(reg));
+    return Sigles.developperModele(Object.assign({ titre: "Synthèse du bilan en ergothérapie" + (nomComplet ? " – " + nomComplet : ""), blocs: blocs }, papier(reg)));
   }
 
   function signataire(reg) { return reg.praticiens[reg.signataire] || reg.praticiens[0]; }
@@ -2377,8 +2384,8 @@
   function modeleSyntheseEcole(dossier, reglages, textes) {
     const d = normaliserDossier(dossier);
     const reg = normaliserReglages(reglages);
-    const gen = rediger(d, reg);
-    const tx = (id) => (textes && typeof textes[id] === "string" ? textes[id] : gen[id]);
+    const gen = redigerSansSigles(d, reg);
+    const tx = (id) => (textes && typeof textes[id] === "string" ? Sigles.developper(textes[id]) : gen[id]);
     const sig = signataire(reg);
     const nomComplet = [texte(d.prenom).trim(), texte(d.nom).trim().toUpperCase()].filter(Boolean).join(" ");
     const scol = [TOUTES_CLASSES.indexOf(d.groupe) >= 0 ? d.groupe : "", texte(d.etablissement).trim()].filter(Boolean).join(", ");
@@ -2399,7 +2406,7 @@
     const contact = sig ? [sig.tel, sig.email].filter((x) => texte(x).trim()) : [];
     if (contact.length) blocs.push({ type: "p", runs: [{ t: "Pour toute question, vous pouvez me joindre : " + contact.join(" ou ") + "." }] });
     if (sig && (sig.nom || sig.titre)) blocs.push({ type: "signature", texte: [sig.nom, sig.titre].filter(Boolean).join(", ") });
-    return Object.assign({ titre: "Synthèse pour l'école" + (nomComplet ? " – " + nomComplet : ""), blocs: blocs }, papier(reg));
+    return Sigles.developperModele(Object.assign({ titre: "Synthèse pour l'école" + (nomComplet ? " – " + nomComplet : ""), blocs: blocs }, papier(reg)));
   }
 
   function blocsRecap(r, tests, reg, d) {
@@ -2436,12 +2443,12 @@
       ? "Normes BHK ado : vitesse en " + r.cle + ", qualité " + r.referenceQualite + "."
       : "Normes BHK : " + (r.ref === "classe" ? "classe de " + r.cle : r.cle + " ans") + ", " + r.sexeTexte + ".";
     const intro = "Les scores sont exprimés en déviation standard (DS) : ils représentent l'écart entre le résultat obtenu et la moyenne attendue." +
-      (reg.inverserQualite && r.complet ? " Pour la qualité du BHK, un DS négatif signale une écriture plus dégradée que la moyenne." : "");
+      (reg.inverserQualite && r.complet ? " Pour la qualité du BHK, une DS négative signale une écriture plus dégradée que la moyenne." : "");
     return [
       { type: "h", niveau: 2, texte: "Tableau récapitulatif des bilans réalisés" },
       { type: "p", runs: [{ t: intro }] },
       { type: "tableau", largeurs: [0.2, 0.2, 0.2, 0.2, 0.2], petit: true, lignes: legende },
-      { type: "tableau", largeurs: [0.13, 0.27, 0.17, 0.1, 0.33], entetes: true, lignes: [{ entete: true, cellules: ["Bilan", "Épreuve", "Score", "DS", "Appréciation"].map((x) => cellule(x, { gras: true, fond: "entete" })) }].concat(lignes) },
+      { type: "tableau", largeurs: [0.28, 0.22, 0.14, 0.13, 0.23], entetes: true, lignes: [{ entete: true, cellules: ["Bilan", "Épreuve", "Score", "DS", "Appréciation"].map((x) => cellule(x, { gras: true, fond: "entete" })) }].concat(lignes) },
     ].concat(ref ? [{ type: "p", runs: [{ t: ref, i: true }], petit: true }] : [])
       .concat(types.has("ajuri") ? [{ type: "p", runs: [{ t: "Ajuriaguerra : l'étalonnage donne la moyenne des lettres écrites en 1 minute, sans écart-type ; le résultat est exprimé en pourcentage de cette moyenne et l'appréciation est celle de l'ergothérapeute.", i: true }], petit: true }] : []);
   }
@@ -2455,7 +2462,7 @@
     nombre, maj, min, age, formaterAge, formaterDS, formaterNombre, dateCourte, dateLongue, aujourdhui, quantileNormal,
     normesVides, normaliserNormes, reglagesParDefaut, normaliserReglages, praticienVide,
     dossierVide, normaliserDossier, pointsTaille, niveau, dsLigne, zonesLegende,
-    calculerBHK, calculerTests, rediger, titreSection, texteVersBlocs, modeleDocument,
+    calculerBHK, calculerTests, rediger, redigerSansSigles, titreSection, texteVersBlocs, modeleDocument,
     SECTIONS_ECOLE, modeleSyntheseEcole, modeleBilanSynthese, modeleAnnexes, CHAMPS_DIAG, propositionsDiagnostic, occupationsRetenues, sourcesDiagnostic, mesures, instantane, evolution, TENDANCES, normesPresentes, ageMois,
     donneesGraphiques, TITRES_GRAPHIQUES, LARGEURS_GRAPHIQUES, accords, indicateurs, papier, cellule,
     PHOTOS_MAX, normaliserPhotos, blocsPhotos,

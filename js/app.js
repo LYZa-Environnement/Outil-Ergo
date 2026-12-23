@@ -3853,7 +3853,7 @@
     $("[data-action='retirer-precedent']").hidden = !p;
 
     // Compte rendu
-    genere = B.rediger(dossier, reglages);
+    genere = B.redigerSansSigles(dossier, reglages);
     TOUTES_SECTIONS.forEach((s) => {
       const ta = $(`[data-section="${s.id}"]`);
       if (!ta) { if (!cr[s.id] || !cr[s.id].modifie) cr[s.id] = { texte: genere[s.id], modifie: false }; return; }
@@ -3902,21 +3902,21 @@
     anomaliesOrtho = [];
     TOUTES_SECTIONS.forEach((s) => {
       const t = cr[s.id] ? cr[s.id].texte : "";
-      OR.verifier(dicoOrtho, t, ign).forEach((x) => {
+      OR.verifier(dicoOrtho, t, ign).concat(window.Sigles.restants(t, ign)).forEach((x) => {
         const cle = x.type + ":" + x.mot.toLowerCase();
         if (vus[cle]) return;
-        const fin = x.debut + (x.type === "mot" ? x.mot.length : t.slice(x.debut).search(/[\s\u00a0]/) + 1 + x.mot.length);
+        const fin = x.debut + (x.type !== "repetition" ? x.mot.length : t.slice(x.debut).search(/[\s\u00a0]/) + 1 + x.mot.length);
         const a = Math.max(0, x.debut - 45), b = Math.min(t.length, fin + 45);
         vus[cle] = Object.assign({ titre: B.titreSection(s.titre, dossier), avant: (a ? "…" : "") + t.slice(a, x.debut).split("\n").pop(), extrait: t.slice(x.debut, fin), apres: t.slice(fin, b).split("\n")[0] + (b < t.length ? "…" : "") }, x);
         anomaliesOrtho.push(vus[cle]);
       });
     });
     const n = anomaliesOrtho.length, zone = $("#ortho-resultats");
-    if (!n) { zone.innerHTML = `<p class="ortho-ok">✅ Aucun mot inconnu ni répété. Pensez à relire les accords.</p>`; return; }
+    if (!n) { zone.innerHTML = `<p class="ortho-ok">✅ Aucun mot inconnu ni répété, aucun sigle à développer. Pensez à relire les accords.</p>`; return; }
     zone.innerHTML = `<p class="ortho-bilan"><strong>${n} point${n > 1 ? "s" : ""} à vérifier</strong></p><ul class="ortho-liste">${anomaliesOrtho.map((x, i) => `<li data-ortho-i="${i}">
       <p class="ortho-contexte"><small>${esc(x.titre)}</small><br>${esc(x.avant)}<mark>${esc(x.extrait)}</mark>${esc(x.apres)}</p>
       <div class="ortho-choix">${x.type === "repetition" ? `<button type="button" class="bouton bouton-petit" data-ortho="dedoubler">Garder un seul « ${esc(x.mot)} »</button>`
-        : `<span class="ortho-propositions"><small>Recherche…</small></span><span class="ortho-libre"><input type="text" value="${esc(x.mot)}" aria-label="Correction de ${esc(x.mot)}" spellcheck="true"><button type="button" class="bouton bouton-second bouton-petit" data-ortho="libre">Corriger</button></span>`}
+        : `${x.type === "sigle" ? `<small>Sigle à écrire en toutes lettres :</small>` : `<span class="ortho-propositions"><small>Recherche…</small></span>`}<span class="ortho-libre"><input type="text" value="${x.type === "sigle" ? "" : esc(x.mot)}" aria-label="Correction de ${esc(x.mot)}" spellcheck="true"><button type="button" class="bouton bouton-second bouton-petit" data-ortho="libre">Corriger</button></span>`}
         <button type="button" class="bouton-lien" data-ortho="ignorer">Ignorer</button>${x.type === "mot" ? `<button type="button" class="bouton-lien" data-ortho="ajouter">Ajouter au dictionnaire</button>` : ""}</div></li>`).join("")}</ul>`;
     // Propositions calculées une par une, pour ne pas bloquer l'écran.
     let i = 0;
@@ -3979,6 +3979,13 @@
     }).join("");
   }
 
+  // Figure d'un document : mêmes textes sans sigle que le compte rendu.
+  function graphiqueDoc(b) {
+    const g = window.Graph.deBloc(b, dossier.senso, true);
+    if (g) g.svg = g.svg.replace(/>([^<>]+)</g, (x, t) => ">" + window.Sigles.developper(t) + "<");
+    return g;
+  }
+
   function htmlModele(m) {
     let h = "";
     const cols = [];
@@ -3994,7 +4001,7 @@
       else if (b.type === "puces") h += `<ul>${b.items.map((it) => `<li>${htmlRuns(it)}</li>`).join("")}</ul>`;
       else if (b.type === "signature") h += `<p class="doc-signature">${esc(b.texte)}</p>`;
       else if (b.type === "graphique") {
-        const g = window.Graph.deBloc(b, dossier.senso);
+        const g = graphiqueDoc(b);
         if (g) h += `<figure class="doc-figure">${g.svg}<figcaption>${esc(b.alt)}</figcaption></figure>`;
       } else if (b.type === "photo") h += `<figure class="doc-figure"><img src="${esc(b.donnees)}" alt="${esc(b.alt)}"><figcaption>${esc(b.alt)}</figcaption></figure>`;
       else if (b.type === "tableau") {
@@ -4052,7 +4059,7 @@
   async function avecImages(m) {
     for (const b of m.blocs) {
       if (b.type !== "graphique" || !window.Graph) continue;
-      const g = window.Graph.deBloc(b, dossier.senso);
+      const g = graphiqueDoc(b);
       if (!g) continue;
       try {
         b.png = await svgVersPng(g.svg, g.l, g.h);
