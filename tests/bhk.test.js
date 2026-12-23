@@ -350,16 +350,35 @@ test("OT'Hope et tri de cartes : résultats, objectifs et raisons", () => {
   });
   const t = B.rediger(d, reglagesTest());
   assert.match(t.othope, /– Ne sait pas faire : faire du vélo\./);
-  assert.match(t.othope, /Objectifs choisis par Léa : faire du vélo\./);
+  assert.match(t.othope, /Priorités de Léa, dans l'ordre :\n– Priorité 1 : faire du vélo \(arriver à le faire\)\./);
   assert.match(t.cartesActivites, /a classé 2 cartes/);
   assert.match(t.cartesActivites, /– Difficile : faire ses lacets\./);
   assert.match(t.cartesActivites, /voudrait mieux réussir : faire ses lacets/);
-  assert.match(t.preconisations, /Faire du vélo \(objectif choisi par Léa\)/);
+  assert.match(t.preconisations, /Faire du vélo \(priorité 1 de Léa : arriver à le faire\)/);
   // Les résultats restent lisibles même sans les définitions des cartes.
   const n = B.normaliserDossier(JSON.parse(JSON.stringify(d)));
   assert.equal(n.cartes.activites.resultats[0].rapport, "faire ses lacets");
   // Le tri « Ce que je ressens » a été retiré : ses anciennes données sont ignorées.
   assert.equal(n.cartes.sensoriel, undefined);
+});
+
+test("OT'Hope en physique : cinq priorités dans l'ordre, compte rendu, objectifs et suivi", () => {
+  const U = require("../js/suivi.js");
+  const noms = [["Faire ses lacets", "reussir"], ["faire du vélo", "progresser"], ["Dessiner un dragon", ""], ["Couper sa viande", "reussir"], ["Nager", "progresser"]];
+  const d = dossierTest({ othope: { fait: "oui", mode: "physique", priorites: noms.map((x) => ({ activite: x[0], but: x[1] })) } });
+  const t = B.rediger(d, reglagesTest());
+  assert.match(t.othope, /avec les cartes et le plateau/);
+  assert.match(t.othope, /– Priorité 1 : faire ses lacets \(arriver à le faire\)\.\n– Priorité 2 : faire du vélo \(progresser\)\.\n– Priorité 3 : dessiner un dragon\./);
+  assert.match(t.preconisations, /Objectifs d'intervention :\n– Faire ses lacets \(priorité 1 de Léa : arriver à le faire\)\./);
+  assert.ok(B.propositionsDiagnostic(d, reglagesTest()).occupations.some((o) => o.id === "habillage"));
+  const m = JSON.stringify(U.modeleSuivi(d, reglagesTest()));
+  assert.match(m, /Priorités choisies par l'enfant/);
+  assert.match(m, /Nager \(priorité 5 de Léa : progresser\)/);
+  assert.match(m, /reprendre ses priorités dans l'ordre \(1\. faire ses lacets ; 2\. faire du vélo/);
+  // Anciens dossiers : mode déduit ; les cartes classées ne sont pas reprises en mode physique.
+  assert.equal(O.modeOthope({ resultats: [{ id: "x" }] }), "ecran");
+  assert.equal(O.modeOthope({ items: [{ activite: "Nager" }] }), "physique");
+  assert.equal(O.modeOthope({}), "");
 });
 
 test("OT'Hope à l'écran : jeu de cartes, passation, grille et rédaction", () => {
@@ -390,9 +409,9 @@ test("OT'Hope à l'écran : jeu de cartes, passation, grille et rédaction", () 
   assert.match(t.othope, /– Sait faire : se brosser les dents\./);
   assert.match(t.othope, /– Ne sait pas faire : faire ses lacets\./);
   assert.match(t.othope, /Autres activités que Léa aimerait réussir : faire du vélo\./);
-  assert.match(t.othope, /Objectifs choisis par Léa : faire ses lacets\./);
+  assert.match(t.othope, /– Priorité 1 : faire ses lacets \(arriver à le faire\)\./);
   assert.doesNotMatch(t.othope, /ski/);
-  assert.match(t.preconisations, /Faire ses lacets \(objectif choisi par Léa\)/);
+  assert.match(t.preconisations, /Faire ses lacets \(priorité 1 de Léa : arriver à le faire\)/);
   // Réglages : dernière sélection gardée, cartes personnelles OT'Hope acceptées.
   const reg = B.normaliserReglages(Object.assign(B.reglagesParDefaut(), { othopeSelection: ["o-lacets", "bad id"], cartesPerso: [{ jeu: "othope", texte: "Faire du poney" }] }));
   assert.deepEqual(reg.othopeSelection, ["o-lacets"]);

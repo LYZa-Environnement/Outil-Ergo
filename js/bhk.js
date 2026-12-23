@@ -1495,7 +1495,8 @@
     }
     const ta = d.cartes.activites;
     if (ta.fait === "oui") ta.resultats.filter((x) => x.pile === "difficile").forEach((x) => ajoutOcc(OCC_CARTES[x.id], "tri de cartes : " + x.rapport));
-    if (d.othope.fait === "oui") d.othope.resultats.filter((x) => (x.pile === "non" || x.pile === "pas-bien") && x.occ).forEach((x) => ajoutOcc(x.occ, "OT'Hope : " + x.rapport));
+    if (d.othope.fait === "oui" && Occup.modeOthope(d.othope) === "physique") Occup.prioritesOthope(d.othope).filter((p) => p.occ).forEach((p) => ajoutOcc(p.occ, "OT'Hope : priorité " + p.rang + ", " + min(p.activite)));
+    else if (d.othope.fait === "oui") d.othope.resultats.filter((x) => (x.pile === "non" || x.pile === "pas-bien") && x.occ).forEach((x) => ajoutOcc(x.occ, "OT'Hope : " + x.rapport));
     const qd = Occup.calculDcdq(d.dcdq, ageMois(d));
     if (d.dcdq.fait === "oui" && qd.indication === true) ajoutOcc("sport", "DCDQ " + qd.total + "/75");
 

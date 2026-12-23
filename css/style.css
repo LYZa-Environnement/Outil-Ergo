@@ -1592,3 +1592,22 @@ h4.sous-groupe.repliable.replie + .sous-corps { display: none; }
 .ortho-choix, .ortho-propositions, .ortho-libre { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .ortho-libre input { width: 170px; min-height: 40px; }
 .ortho-ok { font-weight: 700; }
+
+/* OT'Hope : passation sur l'outil ou en physique, priorités de l'enfant dans l'ordre */
+.othope-mode { margin: 0 0 1rem; }
+.sous-groupe-simple { margin: 1rem 0 .4rem; font-family: var(--police-titre); font-size: 1rem; }
+.othope-priorites { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 8px; }
+.othope-priorites li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px 10px; padding: 8px 10px; border: 1.5px solid var(--seyes-fin); border-radius: var(--rayon); }
+.othope-priorites .choix { grid-column: 2 / -1; grid-row: 2; }
+.othope-priorites .choix span { padding: 7px 10px; font-size: .88rem; }
+.othope-priorites input[type="text"] { min-width: 0; width: 100%; }
+.othope-rang { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--acc-entretien); color: var(--sur-accent); font-weight: 700; }
+.othope-activite small { color: var(--gris); }
+.othope-monter { grid-row: 1; grid-column: 3; width: 42px; height: 40px; border: 1.5px solid var(--seyes); border-radius: 10px; background: var(--papier); color: var(--graphite); cursor: pointer; }
+.othope-monter:disabled { opacity: .3; cursor: default; }
+.tri-etoile.tri-rang { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #e0a106; color: #1F2A24; font-weight: 700; font-size: 1.1rem; }
+@media (min-width: 760px) {
+  .othope-priorites li { grid-template-columns: auto 1fr auto auto; }
+  .othope-priorites .choix { grid-column: 3; grid-row: 1; }
+  .othope-monter { grid-column: 4; }
+}

@@ -515,7 +515,7 @@
     passer: RETIREE_OTHOPE,
     valoriser: { pile: "sait", titre: "Tout ça, tu sais déjà le faire !" },
     souhait: { consigne: "Quelles activités aimerais-tu savoir bien faire ?", piles: ["aide", "pas-bien", "non"] },
-    choix: { consigne: "Choisis jusqu'à 5 activités à travailler avec moi", piles: ["aide", "pas-bien", "non"], max: MAX_OBJECTIFS_OTHOPE, parmiSouhaits: true },
+    choix: { consigne: "Choisis jusqu'à 5 activités à travailler avec moi. Commence par la plus importante pour toi", piles: ["aide", "pas-bien", "non"], max: MAX_OBJECTIFS_OTHOPE, parmiSouhaits: true, ordonne: true },
   };
 
   function sousFamilleOthope(id) { return SOUS_FAMILLES_OTHOPE.find((s) => s.id === id) || (id === "perso" ? SF_PERSO_OTHOPE : null); }
@@ -612,8 +612,31 @@
   const PILES_OTHOPE_IDS = PILES_OTHOPE.map((p) => p.id).concat([RETIREE_OTHOPE.id]);
 
   // Résultats de l'écran (ou du plateau, reportés dans la grille) → lignes { activite, niveau, objectif, souhait }.
+  // Passation : « ecran » (cartes sur l'outil) ou « physique » (plateau du kit, on ne note que les priorités).
+  // Anciens dossiers sans ce choix : écran si des cartes y sont classées, physique si des activités sont saisies à la main.
+  const MODES_OTHOPE = [["ecran", "📱 Sur l'outil"], ["physique", "🃏 En physique (plateau du kit)"]];
+  const BUTS_OTHOPE = [["progresser", "Progresser", "progresser"], ["reussir", "Arriver à le faire", "arriver à le faire"]];
+  function modeOthope(t) {
+    if (t.mode === "ecran" || t.mode === "physique") return t.mode;
+    if ((t.resultats || []).length) return "ecran";
+    return (t.items || []).concat(t.priorites || []).some((x) => texte(x.activite).trim()) ? "physique" : "";
+  }
+  // Priorités de l'enfant, dans l'ordre : [{ rang, activite, but, occ }].
+  function prioritesOthope(t) {
+    const l = [], cle = (x) => min(sansPoint(x)).toLowerCase(), vus = {};
+    const ajout = (activite, but, occ) => { const k = cle(activite); if (!k || vus[k]) return; vus[k] = true; l.push({ activite: maj(sansPoint(activite)), but: but || "", occ: occ || "" }); };
+    if (modeOthope(t) === "physique") {
+      (t.priorites || []).forEach((p) => { const c = CARTES_OTHOPE.find((x) => cle(x.rapport) === cle(texte(p.activite)) || cle(x.enfant) === cle(texte(p.activite))); ajout(c ? c.rapport : texte(p.activite), p.but, c && c.occ); });
+    } else {
+      (t.choix || []).forEach((id) => { const r = (t.resultats || []).find((x) => x.id === id); if (r) ajout(r.rapport || min(r.enfant), r.pile === "non" ? "reussir" : "progresser", r.occ); });
+    }
+    (t.items || []).filter((x) => x.objectif === "oui").forEach((x) => ajout(texte(x.activite), x.niveau === "non" ? "reussir" : x.niveau ? "progresser" : "", ""));
+    return l.map((x, i) => Object.assign({ rang: i + 1 }, x));
+  }
+  function butOthope(id) { const b = BUTS_OTHOPE.find((x) => x[0] === id); return b ? b[2] : ""; }
+
   function itemsOthope(t) {
-    const ecran = (t.resultats || []).filter((x) => x.pile !== RETIREE_OTHOPE.id).map((x) => ({
+    const ecran = (modeOthope(t) === "physique" ? [] : t.resultats || []).filter((x) => x.pile !== RETIREE_OTHOPE.id).map((x) => ({
       activite: maj(x.rapport || min(x.enfant)), niveau: x.pile, objectif: (t.choix || []).indexOf(x.id) >= 0 ? "oui" : "", souhait: x.souhait ? "oui" : "",
     }));
     return ecran.concat((t.items || []).filter((x) => texte(x.activite).trim()).map((x) => Object.assign({ souhait: "" }, x)));
@@ -630,7 +653,7 @@
       avq: {},
       avqParents: avqParentsVide(),
       mcro: { fait: "", date: "", date2: "", repondant: "", problemes: Array.from({ length: NB_MCRO }, problemeVide), notes: "" },
-      othope: { fait: "", date: "", selection: [], resultats: [], choix: [], items: Array.from({ length: NB_OTHOPE }, () => ({ activite: "", niveau: "", objectif: "" })), notes: "" },
+      othope: { fait: "", mode: "", priorites: Array.from({ length: MAX_OBJECTIFS_OTHOPE }, () => ({ activite: "", but: "" })), date: "", selection: [], resultats: [], choix: [], items: Array.from({ length: NB_OTHOPE }, () => ({ activite: "", niveau: "", objectif: "" })), notes: "" },
       dcdq: { fait: "", repondant: "", reponses: {}, notes: "" },
       cartes: { activites: triVide() },
     };
@@ -654,6 +677,8 @@
     o.othope.fait = oui(t.fait);
     if (t.notes !== undefined) o.othope.notes = texte(t.notes);
     o.othope.date = texte(t.date);
+    o.othope.mode = t.mode === "ecran" || t.mode === "physique" ? t.mode : "";
+    if (Array.isArray(t.priorites)) o.othope.priorites = o.othope.priorites.map((v, i) => { const x = t.priorites[i] || {}; return { activite: texte(x.activite).slice(0, 200), but: BUTS_OTHOPE.some((b) => b[0] === x.but) ? x.but : "" }; });
     if (Array.isArray(t.selection)) o.othope.selection = Array.from(new Set(t.selection.map(texte).filter((id) => /^[op]-[a-z0-9-]+$/.test(id)))).slice(0, 200);
     if (Array.isArray(t.resultats)) {
       const vus = {};
@@ -771,24 +796,28 @@
 
   function redigerOthope(t, a) {
     if (t.fait !== "oui") return "";
-    const items = itemsOthope(t);
-    const res = t.resultats || [];
+    const items = itemsOthope(t), prio = prioritesOthope(t), physique = modeOthope(t) === "physique";
+    const res = physique ? [] : t.resultats || [];
     const nEcran = res.length;
     const retirees = res.filter((x) => x.pile === RETIREE_OTHOPE.id).length;
-    let intro = "OT'Hope (outil d'autodétermination des objectifs) : " + a.sujetMin + " a classé ";
-    intro += nEcran ? nEcran + " carte" + (nEcran > 1 ? "s" : "") + " d'activités" + (t.date ? " le " + dateCourte(t.date) : "") : "les cartes d'activités";
-    intro += " selon son niveau de réussite, sur ses propres critères, puis choisi ses objectifs.";
+    let intro = "OT'Hope (outil d'autodétermination des objectifs) : ";
+    if (physique) intro += "passation avec les cartes et le plateau. " + maj(a.sujetMin) + " a choisi les activités importantes à ses yeux, dans l'ordre de ses priorités.";
+    else intro += a.sujetMin + " a classé " + (nEcran ? nEcran + " carte" + (nEcran > 1 ? "s" : "") + " d'activités" + (t.date ? " le " + dateCourte(t.date) : "") : "les cartes d'activités") +
+      " selon son niveau de réussite, sur ses propres critères, puis choisi ses priorités.";
     const l = [intro];
-    if (!items.length) { l.push("[Résultats à saisir.]"); return l.join("\n"); }
+    if (!items.length && !prio.length) { l.push("[Résultats à saisir.]"); return l.join("\n"); }
+    if (prio.length) {
+      l.push("Priorités de " + a.sujetMin + ", dans l'ordre :");
+      prio.forEach((p) => l.push("– Priorité " + p.rang + " : " + min(p.activite) + (p.but ? " (" + butOthope(p.but) + ")" : "") + "."));
+    }
     if (retirees) l.push("Cartes retirées car sans importance pour " + a.sujetMin + " : " + retirees + ".");
+    if (prio.length && items.some((x) => x.niveau)) l.push("Niveau de réussite selon " + a.sujetMin + " :");
     NIVEAUX_OTHOPE.forEach((nv) => {
       const xs = items.filter((x) => x.niveau === nv.id).map((x) => min(sansPoint(x.activite)));
       if (xs.length) l.push("– " + maj(nv.texte) + " : " + joindre(xs) + ".");
     });
     const souh = items.filter((x) => x.souhait === "oui" && x.objectif !== "oui").map((x) => min(sansPoint(x.activite)));
     if (souh.length) l.push("Autres activités que " + a.sujetMin + " aimerait réussir : " + joindre(souh) + ".");
-    const obj = items.filter((x) => x.objectif === "oui").map((x) => min(sansPoint(x.activite)));
-    if (obj.length) l.push("Objectifs choisis par " + a.sujetMin + " : " + joindre(obj) + ".");
     if (t.notes.trim()) l.push(point(maj(t.notes.trim())));
     return l.join("\n");
   }
@@ -855,6 +884,13 @@
     }
     if (lent.length) c.occupations.push("lenteur pour " + joindre(lent));
 
+    // Priorités choisies par l'enfant (OT'Hope) : premiers objectifs du suivi, dans son ordre.
+    if (o.othope.fait === "oui") {
+      const prio = prioritesOthope(o.othope);
+      prio.forEach((p) => c.objectifs.push(p.activite + " (priorité " + p.rang + " de " + a.sujetMin + (p.but ? " : " + butOthope(p.but) : "") + ")"));
+      if (prio.length) c.occupations.push("activités que " + a.sujetMin + " veut améliorer ou réussir en priorité (OT'Hope) : " + joindre(prio.map((p) => min(p.activite))));
+    }
+
     if (o.mcro.fait === "oui") {
       const m = calculMcro(o.mcro);
       if (m.problemes.length) {
@@ -868,7 +904,6 @@
       const items = itemsOthope(o.othope);
       const diff = items.filter((x) => x.niveau === "pas-bien" || x.niveau === "non").map((x) => min(sansPoint(x.activite)));
       if (diff.length) c.occupations.push("activités que " + a.sujetMin + " dit ne pas bien réussir (OT'Hope) : " + joindre(diff));
-      items.filter((x) => x.objectif === "oui").forEach((x) => c.objectifs.push(maj(sansPoint(x.activite)) + " (objectif choisi par " + a.sujetMin + ")"));
     }
     if (o.dcdq.fait === "oui") {
       const q = calculDcdq(o.dcdq, ageMois);
@@ -898,7 +933,7 @@
     NIVEAUX_MAISON, ITEMS_MAISON, niveauMaison, aidesMaison, FREQ_AVQP, DOMAINES_AVQP, LIBELLES_AVQP, MAX_AVQP, SENS_AVQP, sensAvqp, libellesAvqp, nbQuestionsAvqp, avqParentsVide, normaliserAvqParents, depuisChampsAvqParents,
     specAvqParents, classeAvqp, analyseAvqParents, syntheseAvqParents, redigerAvqParents, NB_MCRO, SEUIL_MCRO, NIVEAUX_OTHOPE, NB_OTHOPE, MAX_OTHOPE, NB_DCDQ, ITEMS_DCDQ, FACTEURS_DCDQ, SEUIL_DCDQ, SEUILS_DCDQ, AGE_DCDQ, REF_DCDQ,
     JEUX, MAX_CARTES_PERSO, FAMILLES_OTHOPE, SOUS_FAMILLES_OTHOPE, CARTES_OTHOPE, PILES_OTHOPE, RETIREE_OTHOPE, JEU_OTHOPE,
-    MAX_OBJECTIFS_OTHOPE, CONSEIL_OTHOPE, cartesOthope, sousFamilleOthope, itemsOthope, pilesDe, cartesDuJeu, normaliserCartesPerso, problemeVide,
+    MAX_OBJECTIFS_OTHOPE, CONSEIL_OTHOPE, cartesOthope, sousFamilleOthope, itemsOthope, MODES_OTHOPE, BUTS_OTHOPE, modeOthope, prioritesOthope, butOthope, pilesDe, cartesDuJeu, normaliserCartesPerso, problemeVide,
     vide, normaliser, calculMcro, calculDcdq, libelleDcdq, phraseAvq, occupationsAvq, redigerMcro, redigerOthope, redigerDcdq, redigerCartes, constats, commence,
   };
 });

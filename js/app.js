@@ -985,8 +985,23 @@
       </details>`).join("");
   }
 
+  // Passation en physique : cinq priorités de l'enfant, dans l'ordre.
+  function htmlPrioritesPhysique() {
+    return `<h4 class="sous-groupe">Les 5 priorités de l'enfant, dans l'ordre</h4>
+      <p class="note">Notez les activités sur lesquelles l'enfant veut progresser, ou qu'il veut arriver à faire, de la plus importante à la moins importante. Les cartes du kit sont proposées pendant la saisie ; vous pouvez aussi écrire librement.</p>
+      <datalist id="othope-activites">${O.cartesOthope(reglages.cartesPerso).map((c) => `<option value="${esc(B.maj(c.rapport))}"></option>`).join("")}</datalist>
+      <ol class="othope-priorites">${Array.from({ length: O.MAX_OBJECTIFS_OTHOPE }, (_, i) => `<li><span class="othope-rang" aria-hidden="true">${i + 1}</span>
+        <input type="text" list="othope-activites" data-chemin="othope.priorites.${i}.activite" placeholder="${["Faire ses lacets", "Faire du vélo", "Couper sa viande", "", ""][i]}" aria-label="Priorité ${i + 1}">
+        ${pastilles("othope-but-" + i, "othope.priorites." + i + ".but", O.BUTS_OTHOPE)}
+        <button type="button" class="othope-monter" data-action="othope-monter" data-i="${i}" aria-label="Monter la priorité ${i + 1}"${i ? "" : " disabled"}>▲</button></li>`).join("")}</ol>`;
+  }
+
   function htmlOthope() {
     return `<p class="note">OT'Hope (outil d'autodétermination des objectifs, A. Perrault et C. Giraux, ANFE) : l'enfant classe lui-même des cartes d'activités dans quatre colonnes, « Oui », « Oui, avec aide », « Pas très bien », « Non », sur ses propres critères. Les cartes sans importance pour lui (un sport qu'il ne pratique pas…) sont retirées. On valorise ensuite ce qu'il sait faire, il désigne ce qu'il aimerait réussir, puis choisit 1 à 5 objectifs. Textes des cartes repris du kit ; pictogrammes propres à l'outil.</p>
+      <h4 class="sous-groupe">Comment se passe l'OT'Hope ?</h4>
+      <div class="othope-mode">${pastilles("othope-mode", "othope.mode", O.MODES_OTHOPE)}</div>
+      <div id="othope-physique" hidden>${htmlPrioritesPhysique()}</div>
+      <div id="othope-ecran" hidden>
       <details class="cartes-proposees" id="othope-choix-cartes"><summary>1. Cartes à montrer à l'enfant : <span id="othope-nb"></span></summary>
         <div class="othope-barre">
           <span class="othope-compte" id="othope-compte" aria-live="polite"></span>
@@ -1005,10 +1020,14 @@
       <div class="othope-titre-grille"><h4 class="sous-groupe">3. Grille de réponses</h4>
         <span><button type="button" class="bouton-lien" data-action="othope-replier" data-zone="grille" data-etat="0">Tout replier</button>
         <button type="button" class="bouton-lien" data-action="othope-replier" data-zone="grille" data-etat="1">Tout déplier</button></span></div>
-      <p class="note">Remplie par la passation à l'écran. Touchez une case pour corriger, ou pour reporter le classement fait sur le plateau du kit. ♥ : l'enfant aimerait réussir ; ★ : objectif choisi (5 au plus, parmi « avec aide », « pas très bien » et « non »).</p>
+      <p class="note">Remplie par la passation à l'écran. Touchez une case pour corriger, ou pour reporter le classement fait sur le plateau du kit. ♥ : l'enfant aimerait réussir ; ★ : priorité choisie (5 au plus, dans l'ordre des touches, parmi « avec aide », « pas très bien » et « non »).</p>
       <div id="othope-grille"></div>
+      <div id="othope-priorites"></div>
+      </div>
+      <div id="othope-commun" hidden>
       <details class="cartes-proposees"><summary>Autres activités (saisie libre)</summary><div id="othope-libre">${htmlOthopeLibre()}</div></details>
-      ${champZone("Observations", "othope.notes")}`;
+      ${champZone("Observations", "othope.notes")}
+      </div>`;
   }
 
   function htmlListeCartes(jeu) {
@@ -2288,6 +2307,16 @@
     const t = dossier.othope;
     const zone = $("#othope-grille");
     if (!zone) return;
+    const mode = O.modeOthope(t);
+    $$('[data-chemin="othope.mode"]').forEach((el) => { el.checked = el.value === mode; });
+    $("#othope-physique").hidden = mode !== "physique";
+    $("#othope-ecran").hidden = mode !== "ecran";
+    $("#othope-commun").hidden = !mode;
+    // Priorités issues des cartes : ordre donné par l'enfant, modifiable.
+    const chx = t.choix.map((id) => t.resultats.find((x) => x.id === id)).filter(Boolean);
+    $("#othope-priorites").innerHTML = chx.length ? `<h4 class="sous-groupe-simple">Priorités de l'enfant, dans l'ordre</h4><ol class="othope-priorites">${chx.map((x, i) => `<li><span class="othope-rang" aria-hidden="true">${i + 1}</span>
+      <span class="othope-activite">${esc(B.maj(x.rapport || x.enfant))} <small>${x.pile === "non" ? "arriver à le faire" : "progresser"}</small></span>
+      <button type="button" class="othope-monter" data-action="othope-monter" data-i="${i}" aria-label="Monter : ${esc(x.enfant)}"${i ? "" : " disabled"}>▲</button></li>`).join("")}</ol>` : "";
     const sel = new Set(t.selection);
     $$("[data-othope-carte]").forEach((el) => { el.checked = sel.has(el.dataset.othopeCarte); });
     const { familles } = sousFamillesOthopeAvecPerso();
@@ -2408,8 +2437,9 @@
       x.choix = res.choix.slice(0, O.MAX_OBJECTIFS_OTHOPE);
       x.date = B.aujourdhui();
       x.fait = "oui";
+      x.mode = "ecran";
     });
-    annoncer("Passation enregistrée : " + res.resultats.length + " cartes, " + res.choix.length + " objectif" + (res.choix.length > 1 ? "s" : ""));
+    annoncer("Passation enregistrée : " + res.resultats.length + " cartes, " + res.choix.length + " priorité" + (res.choix.length > 1 ? "s" : ""));
   }
 
   async function lancerTri(jeu) {
@@ -5441,6 +5471,14 @@
       case "analyser-photo": return analyserPhoto();
       case "lancer-tri": return lancerTri(el.dataset.jeu);
       case "othope-lancer": return lancerOthope();
+      case "othope-monter": {
+        const i = Number(el.dataset.i), l = O.modeOthope(dossier.othope) === "physique" ? dossier.othope.priorites : dossier.othope.choix;
+        if (i < 1 || i >= l.length) return;
+        [l[i - 1], l[i]] = [l[i], l[i - 1]];
+        remplirFormulaire();
+        nonEnregistre = true; majTout();
+        return;
+      }
       case "othope-cell": return celluleOthope(el.dataset.id, el.dataset.pile);
       case "othope-souhait":
         return changerOthope((t) => { const r = t.resultats.find((x) => x.id === el.dataset.id); if (r) r.souhait = !r.souhait; });

@@ -226,7 +226,8 @@
           ? resultats.filter((r) => souhaits.indexOf(r.carte.id) >= 0)
           : resultats.filter((r) => J.choix.piles.indexOf(r.pile) >= 0);
         if (!candidates.length) return bravo();
-        if (J.choix.parmiSouhaits && candidates.length <= J.choix.max) {
+        // Peu de souhaits : tous retenus ; s'il faut un ordre, l'enfant les classe quand même.
+        if (J.choix.parmiSouhaits && candidates.length <= (J.choix.ordonne ? 1 : J.choix.max)) {
           choix = candidates.map((r) => r.carte.id);
           return bravo();
         }
@@ -247,6 +248,7 @@
         scene.querySelectorAll("[data-choix]").forEach((b) => {
           const on = choix.indexOf(b.dataset.choix) >= 0;
           b.setAttribute("aria-pressed", String(on));
+          if (J.choix.ordonne) { const e = b.querySelector(".tri-etoile"); e.classList.add("tri-rang"); e.textContent = on ? String(choix.indexOf(b.dataset.choix) + 1) : ""; b.setAttribute("aria-label", b.querySelector(".tri-petite-texte").textContent + (on ? ", numéro " + e.textContent : "")); }
         });
         const n = scene.querySelector(".tri-nb-choix");
         if (n) n.textContent = choix.length ? choix.length + " / " + J.choix.max + " choisie" + (choix.length > 1 ? "s" : "") : "Touche une carte pour la choisir.";
@@ -356,7 +358,10 @@
           case "retour": return retour();
           case "suite-valoriser": return etapeSouhait();
           case "suite-souhait": return etapeChoix();
-          case "fini": return bravo();
+          case "fini":
+            // Souhaits non numérotés : gardés à la suite, dans la limite prévue.
+            if (J.choix.ordonne && J.choix.parmiSouhaits && souhaits.length <= J.choix.max) resultats.forEach((r) => { if (souhaits.indexOf(r.carte.id) >= 0 && choix.indexOf(r.carte.id) < 0) choix.push(r.carte.id); });
+            return bravo();
           case "terminer": return fin(resultat());
           case "quitter": return demanderArret();
           case "continuer": racineEl.querySelector(".tri-arret").remove(); return;

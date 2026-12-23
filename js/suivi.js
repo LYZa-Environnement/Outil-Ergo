@@ -208,6 +208,7 @@
     const defs = axes.map((a) => AXES.find((x) => x.id === a.id));
     const ind = B.indicateurs(d, reg);
     const objectifs = lignes(d.objectifsLibre).concat(ind.objectifs);
+    const prio = d.othope.fait === "oui" ? O.prioritesOthope(d.othope) : [];
     const seances = [];
     const milieu = p.nombre >= 6 ? Math.round(p.nombre / 2) : -1;
     let k = 0;
@@ -215,7 +216,7 @@
       const date = ajouterJours(p.debut, (i - 1) * p.frequence);
       if (i === 1) {
         seances.push({ num: i, date: date, phase: "Lancement", titre: "Objectifs partagés et ligne de base",
-          contenu: ["Restituer le bilan à l'enfant avec des mots simples ; choisir ensemble 2 ou 3 objectifs (échelles GAS ci-dessous).",
+          contenu: ["Restituer le bilan à l'enfant avec des mots simples ; " + (prio.length ? "reprendre ses priorités dans l'ordre (" + prio.map((x) => x.rang + ". " + x.activite.charAt(0).toLowerCase() + x.activite.slice(1)).join(" ; ") + ") et commencer par la première (échelles GAS ci-dessous)." : "choisir ensemble 2 ou 3 objectifs (échelles GAS ci-dessous)."),
             "Ligne de base : échantillon d'écriture daté, phrase connue écrite en une minute, observation de l'activité choisie.",
             "Présenter le programme maison et le carnet de bord."],
           maison: defs.length ? [defs[0].maison[0]] : [] });
@@ -424,9 +425,16 @@
         "\nSources : " + A.SOURCE_HAS_TSA.texte + " " + A.SOURCE_HAS_TSA.lien + "\n" + A.SOURCE_NCAEP.texte + " " + A.SOURCE_NCAEP.lien);
     }
 
+    const prioEnfant = d.othope.fait === "oui" ? O.prioritesOthope(d.othope) : [];
+    if (prioEnfant.length) {
+      h(2, "Priorités choisies par l'enfant (OT'Hope)");
+      txt(prioEnfant.map((x) => "– Priorité " + x.rang + " : " + x.activite.charAt(0).toLowerCase() + x.activite.slice(1) + (x.but ? " (" + O.butOthope(x.but) + ")" : "") + ".").join("\n"));
+    }
+
     h(2, "Objectifs et échelles d'atteinte (GAS)");
     txt("Pour chaque objectif, décrire avec l'enfant et sa famille ce que serait chaque niveau, puis coter à mi-parcours et à la réévaluation. Le niveau 0 correspond au résultat attendu.");
-    const obj = plan.objectifs.slice(0, 5);
+    // Cinq objectifs au plus, et toujours toutes les priorités de l'enfant (OT'Hope).
+    const obj = plan.objectifs.filter((o, i) => i < 5 || /\(priorité \d/.test(o));
     (obj.length ? obj : ["[Objectif à définir avec l'enfant]"]).forEach((o, i) => {
       blocs.push({ type: "p", runs: [{ t: "Objectif " + (i + 1) + " : ", b: true }, { t: o.replace(/\.$/, "") + "." }] });
       blocs.push({ type: "tableau", largeurs: [0.16, 0.48, 0.18, 0.18], petit: true, lignes: [
